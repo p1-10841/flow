@@ -7,8 +7,9 @@ interazione; --json su ogni comando.
 import argparse
 import os
 import sys
+from datetime import datetime
 
-from flow import __version__, config, diagnostica, fasi, gate, implement, segreti, worktree
+from flow import __version__, artefatto, config, diagnostica, fasi, gate, implement, segreti, worktree
 from flow.errori import DA_SISTEMARE, OK, PRECONDIZIONE, USO, ErroreFlow
 from flow.github import GitHub
 from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
@@ -41,6 +42,7 @@ esempi:
   flow no-mistake lancia                        dal worktree: intento dalla issue, poi il gate
   flow implement chiudi mattiabestiaccia/brudr#12
   flow doctor --repo mattiabestiaccia/brudr     anche i rami e le issue rimasti a meta'
+  flow artefatto quadro --out quadro.html       i lavori per fase, come pagina HTML
 
 Ogni comando che scrive accetta --a-vuoto: dice i passi e non scrive nulla.
 
@@ -53,9 +55,8 @@ Disegno: docs/disegno.md
 """
 
 # fase -> (onda, issue, riga «Tocca», gesti previsti)
-FASI = {
-    "artefatto": (5, 5, "nulla (stampa HTML)", ["quadro", "lavoro <id>", "doctor"]),
-}
+FASI = {}
+ISSUE_ARTEFATTI = 5
 
 
 class _Uso(Exception):
@@ -120,6 +121,18 @@ def costruisci() -> argparse.ArgumentParser:
     csub.add_parser("mostra", parents=[comune], help="valori, fonte di ogni valore, percorso del file")
 
     _fasi_notion(sub, comune, forma)
+
+    ar = sub.add_parser(
+        "artefatto",
+        parents=[comune],
+        formatter_class=forma,
+        help="una pagina HTML autonoma: il quadro dei lavori",
+        description="Stampa una pagina HTML in un solo file, senza risorse esterne. flow non la pubblica: chi la chiama\nla pubblica come artefatto o la apre in un browser.\n  quadro   i lavori aperti per fase; in alto, uno alla volta, quelli che aspettano Mattia\nSoggetti previsti, non ancora costruiti: lavoro <id>, doctor.\nTocca: nulla (sola lettura di Notion; con --out scrive quel file).",
+        epilog="esempi:\n  flow artefatto quadro > quadro.html\n  flow artefatto quadro --out quadro.html\n  flow artefatto quadro --out quadro.html --json",
+    )
+    ar.add_argument("soggetto", metavar="<soggetto>", help="quadro")
+    ar.add_argument("id_lavoro", nargs="?", metavar="<id>", help=argparse.SUPPRESS)
+    ar.add_argument("--out", metavar="FILE", help="scrive la pagina in FILE invece che su stdout")
 
     for nome, (onda, issue, tocca, gesti) in FASI.items():
         f = sub.add_parser(
@@ -375,6 +388,30 @@ def _config(args, come_json: bool) -> int:
     return OK
 
 
+def _artefatto(args, come_json: bool, servizi: dict) -> int:
+    validi = ", ".join(artefatto.SOGGETTI)
+    if args.soggetto in artefatto.PREVISTI:
+        raise ErroreFlow(
+            f"il soggetto «{args.soggetto}» non e' ancora costruito",
+            f"segui {REPOSITORY}/issues/{ISSUE_ARTEFATTI}; per ora: flow artefatto {artefatto.SOGGETTI[0]}",
+            PRECONDIZIONE,
+        )
+    if args.soggetto not in artefatto.SOGGETTI or args.id_lavoro:
+        raise _Uso(f"soggetto sconosciuto o argomento in piu'; valori validi: {validi}", "flow artefatto")
+    adesso = servizi.get("adesso") or datetime.now()
+    dati, pagina = artefatto.quadro(_notion(servizi).elenco(""), adesso)
+    if args.out:
+        dati["out"] = artefatto.scrivi(pagina, args.out)
+        attesa = len(dati["in_attesa"])
+        stampa(dati, f"Pagina scritta in {dati['out']}: {dati['aperti']} lavori aperti, {attesa} aspettano Mattia.", come_json)
+    elif come_json:
+        dati["html"] = pagina
+        stampa(dati, "", True)
+    else:
+        sys.stdout.write(pagina)
+    return OK
+
+
 def _fase(args, come_json: bool) -> int:
     onda, issue, _, _ = FASI[args.comando]
     raise ErroreFlow(
@@ -402,6 +439,8 @@ def main(argv: list[str] | None = None, servizi: dict | None = None) -> int:
             return _no_mistake(args, servizi or {})
         if args.comando == "implement":
             return _implement(args, come_json, servizi or {})
+        if args.comando == "artefatto":
+            return _artefatto(args, come_json, servizi or {})
         if args.comando in ("vibe", "aim", "stato", "notion"):
             return _notion_e_github(args, come_json, servizi or {})
         return _fase(args, come_json)
