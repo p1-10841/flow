@@ -185,30 +185,38 @@ def _titolo(lavoro, href: str = "") -> str:
     return f'<h3><a href="{escape(href, quote=True)}">{nome}</a></h3>' if href else f"<h3>{nome}</h3>"
 
 
-def _ancora(lavoro) -> str:
-    return "a-" + "".join(c if c.isalnum() or c == "-" else "-" for c in lavoro.id)
+def _chiavi(lavori) -> dict[int, str]:
+    """Una chiave distinta per ogni lavoro: «Id» in Notion è testo libero, può mancare o ripetersi."""
+    chiavi, viste = {}, set()
+    for n, lavoro in enumerate(lavori):
+        chiave = "".join(c if c.isalnum() or c == "-" else "-" for c in lavoro.id or lavoro.pagina)
+        while not chiave or chiave in viste:
+            chiave += f"-{n}"
+        viste.add(chiave)
+        chiavi[id(lavoro)] = chiave
+    return chiavi
 
 
-def _card_grande(lavoro, oggi: date) -> str:
+def _card_grande(lavoro, oggi: date, chiave: str) -> str:
     # «cambiato» è l'ultimo cambio della riga, non l'inizio dell'attesa: la pagina non dice da quando aspetta.
     quando = _data_breve(lavoro.cambiato, oggi)
     sinistra = [escape(x) for x in (_fase(lavoro), lavoro.repository, lavoro.sessione) if x] + _rimandi(lavoro)
     destra = f"<span>ultimo cambio: {escape(quando)}</span>" if quando else ""
     return (
-        f'<article class="card tu grande" id="{escape(_ancora(lavoro), quote=True)}" tabindex="-1" data-id="{escape(lavoro.id, quote=True)}">'
+        f'<article class="card tu grande" id="a-{chiave}" tabindex="-1" data-id="{chiave}">'
         f"{_titolo(lavoro)}<p>{escape(IN_FASE[_fase(lavoro)])}</p><p>Aspetta una tua scelta.</p>"
         f'<div class="meta"><span>{" · ".join(sinistra)}</span>{destra}</div></article>'
     )
 
 
-def _card(lavoro, oggi: date, scelto: bool) -> str:
+def _card(lavoro, oggi: date, chiave: str, scelto: bool) -> str:
     classe, detto = ATTESE.get(lavoro.attesa, ("", ""))
     aspetta_te = lavoro.attesa == ASPETTA_MATTIA
     classi = " ".join(x for x in ("card", classe, "sel" if scelto else "") if x)
     meta = [escape(x) for x in (lavoro.sessione, _data_breve(lavoro.cambiato, oggi)) if x]
     return (
-        f'<article class="{classi}" data-id="{escape(lavoro.id, quote=True)}">'
-        f'{_titolo(lavoro, "#" + _ancora(lavoro) if aspetta_te else "")}'
+        f'<article class="{classi}" data-id="{chiave}">'
+        f'{_titolo(lavoro, "#a-" + chiave if aspetta_te else "")}'
         + (f'<span class="sr">{escape(detto)}</span>' if detto else "")
         + (f'<div class="meta">{"".join(f"<span>{m}</span>" for m in meta)}</div>' if meta else "")
         + "</article>"
@@ -225,6 +233,7 @@ def quadro(lavori, adesso: datetime, cartella_caratteri: Path | None = None) -> 
     quanti = "Nessun lavoro aperto" if not aperti else "1 lavoro aperto" if len(aperti) == 1 else f"{len(aperti)} lavori aperti"
     if in_attesa:
         quanti += " · 1 aspetta te" if len(in_attesa) == 1 else f" · {len(in_attesa)} aspettano te"
+    chiavi = _chiavi(aperti)
     generato = f"generato il {oggi.day} {MESI[oggi.month - 1]} {oggi.year}, {adesso:%H:%M}"
 
     corpo = [f'<h1>Quadro dei lavori</h1><p class="meta quando">{escape(quanti)} · {escape(generato)}</p>']
@@ -234,18 +243,18 @@ def quadro(lavori, adesso: datetime, cartella_caratteri: Path | None = None) -> 
         corpo.append(f'<p class="conta"><b>1</b> / {len(in_attesa)}</p><div class="scena">')
         if frecce:
             corpo.append(f'<button class="fr prima" type="button" aria-label="Lavoro precedente">{SINISTRA}</button>')
-        corpo.append('<div class="palco">' + "".join(_card_grande(l, oggi) for l in in_attesa) + "</div>")
+        corpo.append('<div class="palco">' + "".join(_card_grande(l, oggi, chiavi[id(l)]) for l in in_attesa) + "</div>")
         if frecce:
             corpo.append(f'<button class="fr dopo" type="button" aria-label="Lavoro successivo">{DESTRA}</button>')
         corpo.append("</div></section>")
     elif aperti:
         corpo.append('<p class="libero">Nessun lavoro aspetta te</p>')
 
-    primo = in_attesa[0].id if in_attesa else None
+    primo = in_attesa[0] if in_attesa else None
     corpo.append('<div class="fasce">')
     for fase in FASI_APERTE:
         della_fase = [l for l in aperti if _fase(l) == fase]
-        carte = "".join(_card(l, oggi, l.id == primo) for l in della_fase)
+        carte = "".join(_card(l, oggi, chiavi[id(l)], l is primo) for l in della_fase)
         riga = f'<div class="riga">{carte}</div>' if carte else '<p class="vuota">nessun lavoro</p>'
         corpo.append(f'<section class="fascia"><header><h2>{fase}</h2><span class="n">{len(della_fase)}</span></header>{riga}</section>')
     corpo.append("</div>")

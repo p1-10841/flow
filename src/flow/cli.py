@@ -400,7 +400,7 @@ def _artefatto(args, come_json: bool, servizi: dict) -> int:
         raise _Uso(f"soggetto sconosciuto o argomento in piu'; valori validi: {validi}", "flow artefatto")
     adesso = servizi.get("adesso") or datetime.now()
     dati, pagina = artefatto.quadro(_notion(servizi).elenco(""), adesso)
-    if args.out:
+    if args.out is not None:
         dati["out"] = artefatto.scrivi(pagina, args.out)
         attesa = len(dati["in_attesa"])
         stampa(dati, f"Pagina scritta in {dati['out']}: {dati['aperti']} lavori aperti, {attesa} aspettano Mattia.", come_json)

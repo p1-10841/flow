@@ -88,6 +88,22 @@ class Pagina(unittest.TestCase):
         self.assertIn('<a href="#a-golem">', fasce)
         self.assertIn("aspetta la quota", fasce)
 
+    def test_id_vuoti_o_ripetuti_restano_lavori_distinti(self):
+        righe = [
+            lavoro("", "aim", "Mattia", cambiato="2026-12-01", nome="Uno", pagina="p1"),
+            lavoro("", "aim", "Mattia", cambiato="2026-12-02", nome="Due", pagina="p2"),
+            lavoro("", "aim", nome="Tre"),
+            lavoro("doppio", "vibe", "Mattia", nome="Quattro"),
+            lavoro("doppio", "vibe", "Mattia", nome="Cinque"),
+        ]
+        _, html = artefatto.quadro(righe, ADESSO, self.vuota)
+        ancore = re.findall(r' id="(a-[^"]*)"', html)
+        self.assertEqual(len(set(ancore)), 4)
+        fasce = html[html.index('<div class="fasce"'):html.index('<script>')]
+        self.assertEqual(sorted(re.findall(r'href="#(a-[^"]*)"', fasce)), sorted(ancore))
+        self.assertEqual(len(set(re.findall(r'data-id="([^"]*)"', fasce))), 5)
+        self.assertEqual(fasce.count(" sel"), 1)
+
     def test_il_testo_dei_lavori_non_diventa_codice(self):
         cattivo = lavoro("x", "aim", "Mattia", nome='<script>alert(1)</script>', url="javascript:alert(1)", pr='javascript:alert(2)\nhttps://e.it/pull/7"><b>')
         _, html = artefatto.quadro([cattivo], ADESSO, self.vuota)
@@ -160,6 +176,11 @@ class Comando(unittest.TestCase):
     def test_out_non_scrivibile_esce_tre_con_il_rimedio(self):
         codice, _, err = self.flow("artefatto", "quadro", "--out", "/nonesiste/cartella/q.html")
         self.assertEqual(codice, 3)
+        self.assertIn("rimedio:", err)
+
+    def test_out_vuoto_esce_tre_senza_stampare_la_pagina(self):
+        codice, out, err = self.flow("artefatto", "quadro", "--out", "")
+        self.assertEqual((codice, out), (3, ""))
         self.assertIn("rimedio:", err)
 
     def test_soggetti_previsti_escono_tre_e_citano_la_issue(self):
