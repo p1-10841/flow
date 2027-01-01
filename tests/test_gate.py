@@ -100,7 +100,7 @@ class Gate(ConRepository):
         self.assertEqual(finto.chiamate, [])
 
     def test_l_intento_di_un_estraneo_non_arriva_al_gate(self):
-        self.gh.issue["mattiabestiaccia/prova"][0]["author"] = {"login": "estraneo"}
+        self.gh.issue["p1-10841/prova"][0]["author"] = {"login": "estraneo"}
         finto = GateFinto()
         codice, _, err = self.gate(finto, "lancia", "--cartella", str(self.w))
         self.assertEqual(codice, 3)
@@ -110,7 +110,7 @@ class Gate(ConRepository):
 
     def test_issue_non_di_flow(self):
         git(self.w, "checkout", "-q", "-b", "2-a-mano")
-        self.gh.issue["mattiabestiaccia/prova"].append({"number": 2, "url": "u", "title": "a mano", "state": "OPEN", "body": "senza riga"})
+        self.gh.issue["p1-10841/prova"].append({"number": 2, "url": "u", "title": "a mano", "state": "OPEN", "body": "senza riga"})
         finto = GateFinto()
         codice, _, err = self.gate(finto, "lancia", "--cartella", str(self.w))
         self.assertEqual(codice, 3)

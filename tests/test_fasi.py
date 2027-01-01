@@ -14,7 +14,7 @@ from tests.finti import GhFinto, NotionFinto
 
 from flow.github import GitHub
 
-REPO = "mattiabestiaccia/prova"
+REPO = "p1-10841/prova"
 
 
 class Base(unittest.TestCase):

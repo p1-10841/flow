@@ -80,17 +80,6 @@ class UsoSbagliato(unittest.TestCase):
         self.assertIn("mostra", err)
 
 
-class FasiNonCostruite(unittest.TestCase):
-    def test_ogni_fase_esce_tre_e_cita_la_sua_issue(self):
-        attese = {"artefatto": 5}
-        for fase, issue in attese.items():
-            with self.subTest(fase=fase):
-                codice, _, err = lancia([fase, "qualcosa", "--con", "opzioni"])
-                self.assertEqual(codice, 3)
-                self.assertIn(f"/issues/{issue}", err)
-                self.assertIn(f"flow {fase} -h", err)
-
-
 class Doctor(unittest.TestCase):
     def test_json_si_legge_e_il_codice_segue_a_posto(self):
         codice, out, _ = lancia(["doctor", "--json"])

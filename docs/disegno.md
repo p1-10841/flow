@@ -63,7 +63,7 @@ Ogni voce porta una sigla:
 - **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- flow lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
 - **[P]** Etichetta `flow` su ogni issue aperta dalla CLI.
 - **[P]** Un lavoro senza repository GitHub non ha issue: l'intento resta nella pagina `aim.md`.
-- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `mattiabestiaccia`). Anche l'utente di `gh` che scrive i commenti di presa e di chiusura deve essere in `github.autori`, altrimenti la presa non si rileggerebbe: se non c'è, `prendi`, `chiudi` e `lascia` escono 3 prima di scrivere. Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
+- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `p1-10841`). Anche l'utente di `gh` che scrive i commenti di presa e di chiusura deve essere in `github.autori`, altrimenti la presa non si rileggerebbe: se non c'è, `prendi`, `chiudi` e `lascia` escono 3 prima di scrivere. Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
 
 ## 4. Sottocomandi
 
@@ -85,7 +85,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow implement lascia <o/n>#<N>` | Restituisce una presa su cui non c'è lavoro **[P]** | GitHub, Notion, disco |
 | `flow no-mistake lancia` | Dal worktree: scarica l'intento dalla issue del ramo, lancia `no-mistakes axi run` con `develop` come base, cancella la copia **[M]**. Uscita e codice sono quelli del gate. Mai `--yes`, nessuna opzione inoltrata **[P]** | GitHub, gate, Notion |
 | `flow no-mistake stato` | Stato della corsa del ramo **[P]** | no |
-| `flow artefatto <che-cosa>` | Stampa una pagina HTML autonoma **[M]** la modalità, **[P]** i soggetti | no |
+| `flow artefatto <che-cosa> [--out FILE]` | Stampa una pagina HTML autonoma, o la scrive in `--out` **[M]** la modalità, **[P]** i soggetti. Oggi c'è `quadro` | solo il file di `--out` |
 | `flow notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
 
 - **[P]** Ogni comando che tocca l'esterno lo dichiara nel suo `-h` (riga «Tocca:»).
@@ -222,7 +222,11 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 - **[P]** `flow artefatto <che-cosa>` stampa una pagina HTML autonoma (un file, nessuna risorsa esterna) su stdout o in `--out`.
 - **[P]** La CLI non pubblica: la pubblicazione dipende dalla famiglia. Claude pubblica un artefatto, gli altri aprono il file nel browser degli agenti.
 - **[P]** Soggetti previsti: `quadro` (tutti i lavori per fase), `lavoro <id>` (un lavoro con documenti, issue e corse), `doctor` (la diagnostica come pagina).
-- **[P]** La veste grafica passa da Impeccable quando si disegna il primo artefatto vero (regola `frontend-impeccable`).
+- **[M]** `quadro` dice per prima cosa che cosa aspetta Mattia: in alto, uno alla volta, i lavori in attesa di lui, da quello con l'ultimo cambio più vecchio; sotto, le quattro fasi con tutti i lavori aperti.
+- **[M]** Caratteri: JetBrains Mono Nerd per il testo, Newsreader per i titoli. Newsreader sta dentro la pagina (`src/flow/caratteri`, licenza OFL accanto); JetBrains Mono Nerd si usa se il dispositivo lo ha, altrimenti un altro carattere a passo fisso **[P]**.
+- **[P]** Le frasi della pagina vengono solo dai campi del lavoro (fase, attesa, date): nessun testo libero.
+- **[P]** `lavoro` e `doctor` non ci sono ancora: il comando esce con codice 3 e rimanda alla issue.
+- **[P]** La veste è in `DESIGN.md`; la direzione della pagina in `.impeccable/surfaces/`.
 
 ## 10. Worktree
 
@@ -262,9 +266,9 @@ tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due
 token_sops = ""       # vedi la guida al token di Notion
 
 [github]
-owner = "mattiabestiaccia"
+owner = "p1-10841"
 ramo_base = "develop"
-autori = "mattiabestiaccia"   # chi può aver aperto una issue-intento, separati da virgola
+autori = "p1-10841"   # chi può aver aperto una issue-intento, separati da virgola
 ```
 
 ## 13. Identità di chi chiama

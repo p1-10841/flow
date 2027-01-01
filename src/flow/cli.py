@@ -7,14 +7,15 @@ interazione; --json su ogni comando.
 import argparse
 import os
 import sys
+from datetime import datetime
 
-from flow import __version__, config, diagnostica, fasi, gate, implement, segreti, worktree
+from flow import __version__, artefatto, config, diagnostica, fasi, gate, implement, segreti, worktree
 from flow.errori import DA_SISTEMARE, OK, PRECONDIZIONE, USO, ErroreFlow
 from flow.github import GitHub
 from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
 from flow.uscita import stampa, stampa_errore
 
-REPOSITORY = "https://github.com/mattiabestiaccia/flow"
+REPOSITORY = "https://github.com/p1-10841/flow"
 
 DESCRIZIONE = """\
 flow: il metodo di lavoro in quattro fasi, da un comando solo.
@@ -36,11 +37,12 @@ esempi:
   flow vibe apri pannello-pr --titolo "Pannello delle PR"
   flow vibe registra pannello-pr --vibe vibe.md --reference reference.md
   flow aim registra pannello-pr --aim aim.md
-  flow aim issue pannello-pr --repo mattiabestiaccia/brudr --onda 1 --titolo "Onda 1" --intento intento.md
-  flow implement prendi mattiabestiaccia/brudr#12 --sessione M244
+  flow aim issue pannello-pr --repo p1-10841/brudr --onda 1 --titolo "Onda 1" --intento intento.md
+  flow implement prendi p1-10841/brudr#12 --sessione M244
   flow no-mistake lancia                        dal worktree: intento dalla issue, poi il gate
-  flow implement chiudi mattiabestiaccia/brudr#12
-  flow doctor --repo mattiabestiaccia/brudr     anche i rami e le issue rimasti a meta'
+  flow implement chiudi p1-10841/brudr#12
+  flow doctor --repo p1-10841/brudr     anche i rami e le issue rimasti a meta'
+  flow artefatto quadro --out quadro.html       i lavori per fase, come pagina HTML
 
 Ogni comando che scrive accetta --a-vuoto: dice i passi e non scrive nulla.
 
@@ -53,9 +55,8 @@ Disegno: docs/disegno.md
 """
 
 # fase -> (onda, issue, riga «Tocca», gesti previsti)
-FASI = {
-    "artefatto": (5, 5, "nulla (stampa HTML)", ["quadro", "lavoro <id>", "doctor"]),
-}
+FASI = {}
+ISSUE_ARTEFATTI = 5
 
 
 class _Uso(Exception):
@@ -102,7 +103,7 @@ def costruisci() -> argparse.ArgumentParser:
         formatter_class=forma,
         help="diagnostica: ambiente e cose rimaste a meta'",
         description="Diagnostica in sola lettura: l'ambiente, poi cio' che e' rimasto a meta' (in Notion se c'e' il token,\nin un repository con --repo). Esce 1 se manca qualcosa o se qualcosa e' rimasto a meta'.\nNon ripara: dice il comando che ripara.\nTocca: nulla.",
-        epilog="esempi:\n  flow doctor\n  flow doctor --breve\n  flow doctor --repo mattiabestiaccia/flow --json",
+        epilog="esempi:\n  flow doctor\n  flow doctor --breve\n  flow doctor --repo p1-10841/flow --json",
     )
     d.add_argument("--breve", action="store_true", help="una riga se tutto e' a posto, altrimenti solo cio' che non va")
     d.add_argument("--repo", metavar="OWNER/NOME", help="controlla anche rami, worktree e issue rimasti a meta' in questo repository")
@@ -120,6 +121,18 @@ def costruisci() -> argparse.ArgumentParser:
     csub.add_parser("mostra", parents=[comune], help="valori, fonte di ogni valore, percorso del file")
 
     _fasi_notion(sub, comune, forma)
+
+    ar = sub.add_parser(
+        "artefatto",
+        parents=[comune],
+        formatter_class=forma,
+        help="una pagina HTML autonoma: il quadro dei lavori",
+        description="Stampa una pagina HTML in un solo file, senza risorse esterne. flow non la pubblica: chi la chiama\nla pubblica come artefatto o la apre in un browser.\n  quadro   i lavori aperti per fase; in alto, uno alla volta, quelli che aspettano Mattia\nSoggetti previsti, non ancora costruiti: lavoro <id>, doctor.\nTocca: nulla (sola lettura di Notion; con --out scrive quel file).",
+        epilog="esempi:\n  flow artefatto quadro > quadro.html\n  flow artefatto quadro --out quadro.html\n  flow artefatto quadro --out quadro.html --json",
+    )
+    ar.add_argument("soggetto", metavar="<soggetto>", help="quadro")
+    ar.add_argument("id_lavoro", nargs="?", metavar="<id>", help=argparse.SUPPRESS)
+    ar.add_argument("--out", metavar="FILE", help="scrive la pagina in FILE invece che su stdout")
 
     for nome, (onda, issue, tocca, gesti) in FASI.items():
         f = sub.add_parser(
@@ -167,7 +180,7 @@ def _fasi_notion(sub, comune, forma) -> None:
         formatter_class=forma,
         help="struttura del lavoro: aim.md e issue-intento",
         description="Fase aim. aim.md e' una pagina figlia della riga del lavoro. Ogni onda che tocca un\nrepository GitHub diventa una issue: il testo della issue e' l'intento per il gate.\nTocca: Notion, GitHub.",
-        epilog='esempi:\n  flow aim registra pannello-pr --aim aim.md\n  flow aim issue pannello-pr --repo mattiabestiaccia/brudr --onda 1 --titolo "Onda 1: ossatura" --intento intento.md\n  flow aim leggi pannello-pr',
+        epilog='esempi:\n  flow aim registra pannello-pr --aim aim.md\n  flow aim issue pannello-pr --repo p1-10841/brudr --onda 1 --titolo "Onda 1: ossatura" --intento intento.md\n  flow aim leggi pannello-pr',
     )
     as_ = a.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
     g = as_.add_parser("registra", parents=[comune, scrive, chi], help="carica aim.md e porta il lavoro in fase aim")
@@ -189,7 +202,7 @@ def _fasi_notion(sub, comune, forma) -> None:
         formatter_class=forma,
         help="presa in carico di una issue, pulizia dopo l'unione",
         description="Fase implement. La presa crea il ramo <N>-<titolo> da origin/develop e un worktree dal gestore\ncentrale, e lo scrive sulla issue e in Notion. Dopo l'unione, chiudi pulisce tutto.\nTocca: GitHub (commenti, issue, ramo remoto), Notion, disco (rami e worktree).\nchiudi cancella rami: lo fa solo con la prova d'unione.",
-        epilog="esempi:\n  flow implement prendi mattiabestiaccia/brudr#12 --sessione M244\n  flow implement chiudi mattiabestiaccia/brudr#12 --a-vuoto\n  flow implement lascia mattiabestiaccia/brudr#12 --sessione M244",
+        epilog="esempi:\n  flow implement prendi p1-10841/brudr#12 --sessione M244\n  flow implement chiudi p1-10841/brudr#12 --a-vuoto\n  flow implement lascia p1-10841/brudr#12 --sessione M244",
     )
     ims = im.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
     for nome, aiuto, genitori in (
@@ -375,6 +388,30 @@ def _config(args, come_json: bool) -> int:
     return OK
 
 
+def _artefatto(args, come_json: bool, servizi: dict) -> int:
+    validi = ", ".join(artefatto.SOGGETTI)
+    if args.soggetto in artefatto.PREVISTI:
+        raise ErroreFlow(
+            f"il soggetto «{args.soggetto}» non e' ancora costruito",
+            f"segui {REPOSITORY}/issues/{ISSUE_ARTEFATTI}; per ora: flow artefatto {artefatto.SOGGETTI[0]}",
+            PRECONDIZIONE,
+        )
+    if args.soggetto not in artefatto.SOGGETTI or args.id_lavoro:
+        raise _Uso(f"soggetto sconosciuto o argomento in piu'; valori validi: {validi}", "flow artefatto")
+    adesso = servizi.get("adesso") or datetime.now()
+    dati, pagina = artefatto.quadro(_notion(servizi).elenco(""), adesso)
+    if args.out is not None:
+        dati["out"] = artefatto.scrivi(pagina, args.out)
+        attesa = len(dati["in_attesa"])
+        stampa(dati, f"Pagina scritta in {dati['out']}: {dati['aperti']} lavori aperti, {attesa} aspettano Mattia.", come_json)
+    elif come_json:
+        dati["html"] = pagina
+        stampa(dati, "", True)
+    else:
+        sys.stdout.write(pagina)
+    return OK
+
+
 def _fase(args, come_json: bool) -> int:
     onda, issue, _, _ = FASI[args.comando]
     raise ErroreFlow(
@@ -402,6 +439,8 @@ def main(argv: list[str] | None = None, servizi: dict | None = None) -> int:
             return _no_mistake(args, servizi or {})
         if args.comando == "implement":
             return _implement(args, come_json, servizi or {})
+        if args.comando == "artefatto":
+            return _artefatto(args, come_json, servizi or {})
         if args.comando in ("vibe", "aim", "stato", "notion"):
             return _notion_e_github(args, come_json, servizi or {})
         return _fase(args, come_json)

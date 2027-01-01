@@ -150,7 +150,7 @@ class GhFinto:
         self.issue = {}  # repo -> [dict]
         self.ultimo_numero = {}  # repo -> int: come GitHub, un numero non torna dopo una cancellazione
         self.etichette = {}  # (repo, nome) -> colore
-        self.utente = "mattiabestiaccia"  # chi risulta autore delle issue aperte da qui
+        self.utente = "p1-10841"  # chi risulta autore delle issue aperte da qui
         self.richieste = {}  # (repo, ramo) -> [dict come li da' gh pr list]
         self.comandi = []
         self.fallisci = False
