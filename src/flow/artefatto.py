@@ -35,8 +35,6 @@ ATTESE = {
 # I caratteri stanno accanto al codice e finiscono dentro la pagina; quelli che mancano si saltano.
 CARTELLA_CARATTERI = Path(__file__).resolve().parent / "caratteri"
 CARATTERI = (
-    ("jetbrains-mono-400.woff2", "JetBrains Mono", 400),
-    ("jetbrains-mono-700.woff2", "JetBrains Mono", 700),
     ("newsreader-600.woff2", "Newsreader", 600),
 )
 
