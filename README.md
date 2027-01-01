@@ -10,7 +10,8 @@ Tiene lo stato di un lavoro mentre attraversa le quattro fasi, e fa i passaggi d
 
 - `vibe` e `aim` restano scritti in Notion;
 - `implement` e `no-mistake` restano scritti in GitHub: issue, rami, richieste di unione, commenti;
-- `doctor` trova ciò che è rimasto a metà o non registrato.
+- `doctor` trova ciò che è rimasto a metà o non registrato;
+- `artefatto quadro` stampa una pagina HTML, in un file solo, con i lavori aperti per fase e quelli che aspettano una scelta.
 
 Vale per ogni famiglia di agenti (Claude, Codex, Pi, Antigravity). Non fa domande e non ha interfacce interattive.
 
@@ -23,6 +24,7 @@ In costruzione, a onde. Il disegno è in [docs/disegno.md](docs/disegno.md); le 
 ```sh
 bin/flow -h
 bin/flow doctor
+bin/flow artefatto quadro --out quadro.html
 ```
 
 Serve Python 3.11 o più recente. Non servono pacchetti Python aggiuntivi.
