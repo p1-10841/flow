@@ -33,3 +33,7 @@ Un colore porta un significato solo. Uno stato si mostra colorando bordo, sfondo
 - Niente pillole in testata, niente scritte d'aiuto, niente evidenziatore.
 - Un tasto che può essere un'icona è un'icona.
 - Raggio 10px; fuoco con contorno di 2px nell'accento.
+
+## Eccezione del quadro
+
+Il quadro non ha i tasti di base, né «?» e 🔊 sulle carte: è un'eccezione decisa da Mattia (M244-S61, 1 gennaio 2027). Le frecce sinistra e destra cambiano la carta in alto.
