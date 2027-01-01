@@ -111,10 +111,10 @@ class Pagina(unittest.TestCase):
 
     def test_i_caratteri_presenti_finiscono_dentro_la_pagina(self):
         self.assertNotIn("@font-face", self.html)
-        (self.vuota / "literata-600.woff2").write_bytes(b"finto")
+        (self.vuota / "newsreader-600.woff2").write_bytes(b"finto")
         _, html = artefatto.quadro(LAVORI, ADESSO, self.vuota)
         self.assertEqual(html.count("@font-face"), 1)
-        self.assertIn("font-family:'Literata';font-weight:600", html)
+        self.assertIn("font-family:'Newsreader';font-weight:600", html)
         self.assertIn("url(data:font/woff2;base64,ZmludG8=)", html)
 
 

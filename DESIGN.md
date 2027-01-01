@@ -21,9 +21,9 @@ Un colore porta un significato solo. Uno stato si mostra colorando bordo, sfondo
 
 ## Tipografia
 
-- Titoli: Literata 600, maiuscoletto, centrati.
-- Corpo: Atkinson Hyperlegible Next, 16px, interlinea 1,45.
-- Codice e numeri: Atkinson Hyperlegible Mono.
+- Titoli: Newsreader 600, maiuscoletto, centrati.
+- Corpo: JetBrains Mono Nerd, 15px, interlinea 1,45.
+- Codice e numeri: JetBrains Mono Nerd.
 - Testo: una frase per riga, più spazio fra le frasi che fra le righe; giustificato con sillabazione; rientro nella prima riga.
 
 ## Composizione

@@ -35,10 +35,9 @@ ATTESE = {
 # I caratteri stanno accanto al codice e finiscono dentro la pagina; quelli che mancano si saltano.
 CARTELLA_CARATTERI = Path(__file__).resolve().parent / "caratteri"
 CARATTERI = (
-    ("atkinson-next-400.woff2", "Atkinson Hyperlegible Next", 400),
-    ("atkinson-next-600.woff2", "Atkinson Hyperlegible Next", 600),
-    ("atkinson-mono-400.woff2", "Atkinson Hyperlegible Mono", 400),
-    ("literata-600.woff2", "Literata", 600),
+    ("jetbrains-mono-400.woff2", "JetBrains Mono", 400),
+    ("jetbrains-mono-700.woff2", "JetBrains Mono", 700),
+    ("newsreader-600.woff2", "Newsreader", 600),
 )
 
 FRECCIA = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{d}"/></svg>'
@@ -49,12 +48,12 @@ CSS = """
 :root{color-scheme:dark;--bg:#0f1115;--panel:#11141a;--raised:#171a21;--lift:#1c212b;--line:#303745;--ls:#3c4557;
 --fg:#f7f3ea;--dim:#b9c0cf;--lab:#8c96aa;--acc:#f4c95d;--acc-bg:#2a2412;--medio:#f2a65a;--medio-bg:#2a1e12;
 --lieve:#8fb4ff;--lieve-bg:#141c2c;--ok:#8fe39e;--ok-bg:#172419;--rosa:#f2a0c4;--r:10px;
---sans:'Atkinson Hyperlegible Next',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
---mono:'Atkinson Hyperlegible Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
---serif:'Literata','Iowan Old Style',Georgia,serif}
+--mono:'JetBrainsMono Nerd Font','JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+--sans:var(--mono);
+--serif:'Newsreader','Iowan Old Style',Georgia,serif}
 *{box-sizing:border-box;margin:0;min-width:0}
 html{scrollbar-color:var(--ls) var(--bg)}
-body{background:var(--bg);color:var(--fg);font:400 16px/1.45 var(--sans);-webkit-font-smoothing:antialiased;padding:34px max(16px,4vw) 56px;overflow-x:clip}
+body{background:var(--bg);color:var(--fg);font:400 15px/1.45 var(--sans);-webkit-font-smoothing:antialiased;padding:34px max(16px,4vw) 56px;overflow-x:clip}
 ::selection{background:var(--rosa);color:#2a0f1c}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 a{color:inherit;text-decoration:none}
@@ -92,6 +91,7 @@ h3{font:600 17px/1.25 var(--serif);font-variant-caps:small-caps;letter-spacing:.
 .riga{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .vuota{color:var(--lab);font-size:15px}
 @media (max-width:760px){
+.grande p{text-align:left;font-size:16px}
 .scena{grid-template-columns:1fr 1fr;grid-template-areas:"palco palco" "prima dopo";gap:12px}
 .prima{justify-self:end}.dopo{justify-self:start}
 .fascia{grid-template-columns:1fr;gap:10px}.fascia>header{flex-direction:row;justify-content:center;align-items:baseline;gap:10px}
