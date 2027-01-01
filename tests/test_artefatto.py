@@ -73,8 +73,10 @@ class Pagina(unittest.TestCase):
         self.assertLess(palco.index("Revisore"), palco.index("Decisione"))
         self.assertIn("<b>1</b> / 3", self.html)
         self.assertIn("7 lavori aperti · 3 aspettano te", self.html)
-        self.assertIn("Aspetta una tua scelta da 4 giorni.", palco)
-        self.assertIn("Aspetta una tua scelta da oggi.", palco)
+        self.assertIn("Aspetta una tua scelta.", palco)
+        self.assertIn("ultimo cambio: 16 dic", palco)
+        self.assertNotIn("giorni", palco)
+        self.assertIn("ultimo cambio: oggi", palco)
         self.assertIn('href="https://github.com/o/r/pull/214">PR #214</a>', palco)
 
     def test_nelle_fasce_il_colore_dice_l_attesa(self):
@@ -108,6 +110,17 @@ class Pagina(unittest.TestCase):
         self.assertEqual(dati["in_attesa"], [])
         _, html = artefatto.quadro([lavoro("a", "vibe")], ADESSO, self.vuota)
         self.assertIn("Nessun lavoro aspetta te", html)
+
+    def test_un_lavoro_senza_fase_vale_vibe(self):
+        dati, html = artefatto.quadro([lavoro("nuovo", "", attesa="Mattia")], ADESSO, self.vuota)
+        self.assertEqual(dati["per_fase"]["vibe"], 1)
+        self.assertEqual(dati["in_attesa"], ["nuovo"])
+        self.assertIn("È in brainstorming.", html)
+
+    def test_senza_script_la_barra_resta_e_il_contatore_no(self):
+        self.assertIn(".js .palco{scrollbar-width:none}", self.html)
+        self.assertIn(".conta{display:none", self.html)
+        self.assertIn('<h2 id="attesa" class="sr">Aspettano te</h2>', self.html)
 
     def test_i_caratteri_presenti_finiscono_dentro_la_pagina(self):
         self.assertNotIn("@font-face", self.html)

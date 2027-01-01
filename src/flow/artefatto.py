@@ -58,6 +58,9 @@ body{background:var(--bg);color:var(--fg);font:400 15px/1.45 var(--sans);-webkit
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 a{color:inherit;text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:.18em}
+.grande a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+.riga .card{position:relative}.riga h3 a::after{content:"";position:absolute;inset:0}
+.riga .card:not(.tu):not(.quota):not(.altro):has(a):hover{border-color:var(--lab)}
 main{max-width:1240px;margin:0 auto}
 h1{font:600 clamp(28px,4vw,40px)/1.1 var(--serif);color:var(--rosa);text-align:center;font-variant-caps:small-caps;letter-spacing:.02em;text-wrap:balance}
 h2{font:600 21px/1.2 var(--serif);font-variant-caps:small-caps;letter-spacing:.03em;text-align:center}
@@ -71,10 +74,10 @@ h3{font:600 17px/1.25 var(--serif);font-variant-caps:small-caps;letter-spacing:.
 .quota{border-color:rgba(242,166,90,.5);background:var(--medio-bg)}.quota h3{color:var(--medio)}
 .altro{border-color:rgba(143,180,255,.45);background:var(--lieve-bg)}.altro h3{color:var(--lieve)}
 .sel{border-width:3px;padding:8px 12px}
-.conta{text-align:center;margin:22px 0 8px;font:600 14px/1 var(--mono);color:var(--lab);font-variant-numeric:tabular-nums}
+.conta{display:none;text-align:center;margin:22px 0 8px;font:600 14px/1 var(--mono);color:var(--lab);font-variant-numeric:tabular-nums}
 .scena{display:grid;grid-template-columns:52px minmax(0,820px) 52px;grid-template-areas:"prima palco dopo";justify-content:center;align-items:center;gap:20px}
-.palco{grid-area:palco;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:var(--r)}
-.palco::-webkit-scrollbar{display:none}
+.palco{grid-area:palco;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:var(--r)}
+.js .palco{scrollbar-width:none}.js .palco::-webkit-scrollbar{display:none}
 .grande{flex:0 0 100%;scroll-snap-align:center;padding:24px clamp(18px,4vw,40px);gap:12px}
 .grande h3{font-size:clamp(22px,3.2vw,30px)}
 .grande p{font-size:18px;text-align:justify;hyphens:auto;-webkit-hyphens:auto;text-indent:1.2em}
@@ -82,7 +85,9 @@ h3{font:600 17px/1.25 var(--serif);font-variant-caps:small-caps;letter-spacing:.
 .grande .meta{justify-content:space-between;border-top:1px solid rgba(244,201,93,.3);padding-top:10px;margin-top:6px;color:var(--dim)}
 .fr{width:52px;height:52px;border-radius:50%;border:1px solid var(--ls);background:var(--raised);color:var(--fg);display:none;place-items:center;cursor:pointer}
 .fr:hover{background:var(--lift);border-color:var(--lab)}
-.js .fr{display:grid}.prima{grid-area:prima}.dopo{grid-area:dopo}
+.js .fr{display:grid}.js .conta{display:block}.scena{margin-top:22px}.js .scena{margin-top:0}
+.grande:focus-visible{outline-offset:-5px}
+.prima{grid-area:prima}.dopo{grid-area:dopo}
 .libero{max-width:820px;margin:22px auto 0;border:1px solid rgba(143,227,158,.4);background:var(--ok-bg);border-radius:var(--r);padding:20px;text-align:center;color:var(--ok);font:600 20px/1.3 var(--serif);font-variant-caps:small-caps;letter-spacing:.02em}
 .fasce{display:grid;gap:10px;margin-top:34px}
 .fascia{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;align-items:center;border-top:1px solid var(--ls);padding-top:10px}
@@ -95,24 +100,31 @@ h3{font:600 17px/1.25 var(--serif);font-variant-caps:small-caps;letter-spacing:.
 .scena{grid-template-columns:1fr 1fr;grid-template-areas:"palco palco" "prima dopo";gap:12px}
 .prima{justify-self:end}.dopo{justify-self:start}
 .fascia{grid-template-columns:1fr;gap:10px}.fascia>header{flex-direction:row;justify-content:center;align-items:baseline;gap:10px}
-.vuota{text-align:center}}
+.vuota{text-align:center}
+.fasce{gap:24px}.fascia{padding-top:14px}}
 """
 
 JS = """
-(()=>{const p=document.querySelector('.palco');if(!p)return;const c=[...p.children],n=document.querySelector('.conta b');
-if(c.length<2)return;document.documentElement.classList.add('js');let i=0;
+(()=>{const p=document.querySelector('.palco');if(!p)return;const c=[...p.children],n=document.querySelector('.conta b'),
+voce=document.querySelector('.voce');
+if(c.length<2)return;document.documentElement.classList.add('js');let i=0,fermo=false;
 const piano=matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth';
-const vai=k=>{i=(k+c.length)%c.length;p.scrollTo({left:i*p.clientWidth,behavior:piano})};
 const segna=k=>{i=k;n.textContent=k+1;document.querySelectorAll('.riga .sel').forEach(e=>e.classList.remove('sel'));
-const v=document.querySelector('.riga [data-id="'+CSS.escape(c[k].dataset.id)+'"]');if(v)v.classList.add('sel')};
-const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)segna(c.indexOf(e.target))}),{root:p,threshold:.6});
+const v=document.querySelector('.riga [data-id="'+CSS.escape(c[k].dataset.id)+'"]');if(v)v.classList.add('sel');
+const t=c[k].querySelector('h3');if(voce&&t)voce.textContent=(k+1)+' di '+c.length+', '+t.textContent};
+const libera=()=>{fermo=false};
+const vai=k=>{k=(k+c.length)%c.length;fermo=true;segna(k);p.scrollTo({left:k*p.clientWidth,behavior:piano});
+clearTimeout(vai.t);vai.t=setTimeout(libera,900)};
+p.addEventListener('scrollend',libera);p.addEventListener('pointerdown',libera);p.addEventListener('wheel',libera,{passive:true});
+const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!fermo)segna(c.indexOf(e.target))}),{root:p,threshold:.6});
 c.forEach(e=>o.observe(e));
 document.querySelector('.prima').addEventListener('click',()=>vai(i-1));
 document.querySelector('.dopo').addEventListener('click',()=>vai(i+1));
-addEventListener('keydown',e=>{if(e.key==='ArrowLeft')vai(i-1);if(e.key==='ArrowRight')vai(i+1)});
+addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();vai(e.key==='ArrowLeft'?i-1:i+1)});
 document.querySelectorAll('.riga a[href^="#a-"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();
 const k=c.findIndex(x=>x.id===a.getAttribute('href').slice(1));if(k<0)return;vai(k);
-document.querySelector('.scena').scrollIntoView({behavior:piano,block:'center'})}));
+document.querySelector('.scena').scrollIntoView({behavior:piano,block:'center'});c[k].focus({preventScroll:true})}));
 })();
 """
 
@@ -139,12 +151,9 @@ def _giorno(testo: str) -> date | None:
         return None
 
 
-def _da_quando(cambiato: str, oggi: date) -> str:
-    giorno = _giorno(cambiato)
-    if giorno is None or giorno > oggi:
-        return ""
-    giorni = (oggi - giorno).days
-    return "da oggi" if giorni == 0 else "da ieri" if giorni == 1 else f"da {giorni} giorni"
+def _fase(lavoro) -> str:
+    """Una riga senza fase è un lavoro appena nato: vale «vibe», come nel resto della CLI."""
+    return lavoro.fase or "vibe"
 
 
 def _data_breve(cambiato: str, oggi: date) -> str:
@@ -181,13 +190,14 @@ def _ancora(lavoro) -> str:
 
 
 def _card_grande(lavoro, oggi: date) -> str:
-    da = _da_quando(lavoro.cambiato, oggi)
-    attesa = "Aspetta una tua scelta" + (f" {da}." if da else ".")
-    sinistra = [escape(x) for x in (lavoro.fase, lavoro.repository, lavoro.sessione) if x] + _rimandi(lavoro)
+    # «cambiato» è l'ultimo cambio della riga, non l'inizio dell'attesa: la pagina non dice da quando aspetta.
+    quando = _data_breve(lavoro.cambiato, oggi)
+    sinistra = [escape(x) for x in (_fase(lavoro), lavoro.repository, lavoro.sessione) if x] + _rimandi(lavoro)
+    destra = f"<span>ultimo cambio: {escape(quando)}</span>" if quando else ""
     return (
-        f'<article class="card tu grande" id="{escape(_ancora(lavoro), quote=True)}" data-id="{escape(lavoro.id, quote=True)}">'
-        f"{_titolo(lavoro)}<p>{escape(IN_FASE[lavoro.fase])}</p><p>{escape(attesa)}</p>"
-        f'<div class="meta"><span>{" · ".join(sinistra)}</span></div></article>'
+        f'<article class="card tu grande" id="{escape(_ancora(lavoro), quote=True)}" tabindex="-1" data-id="{escape(lavoro.id, quote=True)}">'
+        f"{_titolo(lavoro)}<p>{escape(IN_FASE[_fase(lavoro)])}</p><p>Aspetta una tua scelta.</p>"
+        f'<div class="meta"><span>{" · ".join(sinistra)}</span>{destra}</div></article>'
     )
 
 
@@ -208,8 +218,8 @@ def _card(lavoro, oggi: date, scelto: bool) -> str:
 def quadro(lavori, adesso: datetime, cartella_caratteri: Path | None = None) -> tuple[dict, str]:
     """I lavori aperti per fase, con in testa quelli che aspettano Mattia. Restituisce (dati, pagina)."""
     oggi = adesso.date()
-    aperti = [l for l in lavori if l.fase in FASE_ORDINE]
-    aperti.sort(key=lambda l: (FASE_ORDINE[l.fase], l.attesa != ASPETTA_MATTIA, l.cambiato or "9", l.id))
+    aperti = [l for l in lavori if _fase(l) in FASE_ORDINE]
+    aperti.sort(key=lambda l: (FASE_ORDINE[_fase(l)], l.attesa != ASPETTA_MATTIA, l.cambiato or "9", l.id))
     in_attesa = sorted((l for l in aperti if l.attesa == ASPETTA_MATTIA), key=lambda l: (l.cambiato or "9", l.id))
 
     quanti = "Nessun lavoro aperto" if not aperti else "1 lavoro aperto" if len(aperti) == 1 else f"{len(aperti)} lavori aperti"
@@ -220,20 +230,21 @@ def quadro(lavori, adesso: datetime, cartella_caratteri: Path | None = None) -> 
     corpo = [f'<h1>Quadro dei lavori</h1><p class="meta quando">{escape(quanti)} · {escape(generato)}</p>']
     if in_attesa:
         frecce = len(in_attesa) > 1
+        corpo.append('<section aria-labelledby="attesa"><h2 id="attesa" class="sr">Aspettano te</h2><span class="sr voce" aria-live="polite"></span>')
         corpo.append(f'<p class="conta"><b>1</b> / {len(in_attesa)}</p><div class="scena">')
         if frecce:
             corpo.append(f'<button class="fr prima" type="button" aria-label="Lavoro precedente">{SINISTRA}</button>')
         corpo.append('<div class="palco">' + "".join(_card_grande(l, oggi) for l in in_attesa) + "</div>")
         if frecce:
             corpo.append(f'<button class="fr dopo" type="button" aria-label="Lavoro successivo">{DESTRA}</button>')
-        corpo.append("</div>")
+        corpo.append("</div></section>")
     elif aperti:
         corpo.append('<p class="libero">Nessun lavoro aspetta te</p>')
 
     primo = in_attesa[0].id if in_attesa else None
     corpo.append('<div class="fasce">')
     for fase in FASI_APERTE:
-        della_fase = [l for l in aperti if l.fase == fase]
+        della_fase = [l for l in aperti if _fase(l) == fase]
         carte = "".join(_card(l, oggi, l.id == primo) for l in della_fase)
         riga = f'<div class="riga">{carte}</div>' if carte else '<p class="vuota">nessun lavoro</p>'
         corpo.append(f'<section class="fascia"><header><h2>{fase}</h2><span class="n">{len(della_fase)}</span></header>{riga}</section>')
@@ -253,7 +264,7 @@ def quadro(lavori, adesso: datetime, cartella_caratteri: Path | None = None) -> 
         "soggetto": "quadro",
         "aperti": len(aperti),
         "in_attesa": [l.id for l in in_attesa],
-        "per_fase": {f: sum(1 for l in aperti if l.fase == f) for f in FASI_APERTE},
+        "per_fase": {f: sum(1 for l in aperti if _fase(l) == f) for f in FASI_APERTE},
         "generato": adesso.isoformat(timespec="minutes"),
     }
     return dati, pagina
