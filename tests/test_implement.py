@@ -18,7 +18,7 @@ from flow import diagnostica, implement
 from flow.github import GitHub
 from flow.worktree import GestoreTreehouse, elenco
 
-REPO = "mattiabestiaccia/prova"
+REPO = "p1-10841/prova"
 RIF = f"{REPO}#1"
 AMBIENTE_GIT = {
     "GIT_AUTHOR_NAME": "prova", "GIT_AUTHOR_EMAIL": "prova@example.invalid", "GIT_COMMITTER_NAME": "prova",
@@ -42,7 +42,7 @@ class ConRepository(unittest.TestCase):
         os.environ.update(AMBIENTE_GIT)
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(vecchio)))
         # Il remoto finisce con owner/nome, come un indirizzo di GitHub.
-        self.origine = self.tmp / "remoti" / "mattiabestiaccia" / "prova"
+        self.origine = self.tmp / "remoti" / "p1-10841" / "prova"
         self.origine.mkdir(parents=True)
         git(self.origine, "init", "-q", "--bare", "-b", "main")
         self.clone = self.tmp / "prova"
@@ -241,7 +241,7 @@ class Prendi(ConRepository):
         self.assertIn("sigla della sessione", self.flow("implement", "prendi", RIF, *self.argomenti_comuni, atteso=2))
         self.flow("implement", "prendi", "senza-numero", atteso=2)
         self.assertIn("gh repo clone", self.flow("implement", "prendi", RIF, "--sessione", "M1", "--cartella", str(self.tmp / "manca"), atteso=3))
-        self.gh.issue[REPO].append({"number": 2, "url": "u", "title": "a mano", "state": "OPEN", "body": "senza riga", "author": {"login": "mattiabestiaccia"}})
+        self.gh.issue[REPO].append({"number": 2, "url": "u", "title": "a mano", "state": "OPEN", "body": "senza riga", "author": {"login": "p1-10841"}})
         self.assertIn("non e' una issue-intento", self.flow("implement", "prendi", f"{REPO}#2", "--sessione", "M1", *self.argomenti_comuni, atteso=3))
         self.assertEqual(self.rami(), ["main"])
 
@@ -253,7 +253,7 @@ class Prendi(ConRepository):
         self.assertIn("github.autori", out)
         self.assertEqual(self.rami(), ["main"])
         self.assertEqual(self.commenti(), [])
-        self.prendi(FLOW_GITHUB_AUTORI="mattiabestiaccia, Estraneo")
+        self.prendi(FLOW_GITHUB_AUTORI="p1-10841, Estraneo")
         self.assertIn(self.ramo, self.rami())
 
     def test_senza_develop_dice_come_rimediare(self):
@@ -428,7 +428,7 @@ class Chiudi(ConRepository):
         self.gh.issue[REPO][0]["commenti"] = [{"body": falso, "author": {"login": "estraneo"}}]
         self.assertIn("non e' mai stata presa", self.chiudi(atteso=3))
         # Anche scritto da un autore ammesso, un ramo che non e' della issue non vale.
-        self.gh.issue[REPO][0]["commenti"] = [{"body": falso, "author": {"login": "mattiabestiaccia"}}]
+        self.gh.issue[REPO][0]["commenti"] = [{"body": falso, "author": {"login": "p1-10841"}}]
         self.assertIn("non e' mai stata presa", self.chiudi(atteso=3))
         self.assertIn("vittima", self.rami())
         self.assertNotEqual(git(self.clone, "ls-remote", "origin", "refs/heads/vittima"), "")
@@ -619,7 +619,7 @@ class DoctorRepo(ConRepository):
         self.gh.issue["altro/prova"] = self.gh.issue[REPO]
 
         def a_meta(repo):
-            return [c for c in diagnostica.controlli_repo(self.clone, repo, GitHub(self.gh), "develop", "mattiabestiaccia") if c.esito == "a-meta"]
+            return [c for c in diagnostica.controlli_repo(self.clone, repo, GitHub(self.gh), "develop", "p1-10841") if c.esito == "a-meta"]
 
         self.assertEqual(a_meta("altro/prova"), [])
         self.assertEqual([c.nome for c in a_meta(REPO)], [f"ramo {self.ramo}"])
@@ -712,11 +712,11 @@ class Nomi(unittest.TestCase):
         self.assertLessEqual(len(implement.nome_ramo(3, "x" * 200)), 43)
 
     def test_stato_della_presa_segue_l_ordine_dei_commenti(self):
-        def c(testo, autore="mattiabestiaccia"):
+        def c(testo, autore="p1-10841"):
             return {"testo": testo, "autore": autore}
 
         def stato(*commenti):
-            return implement.stato_presa(list(commenti), 1, "mattiabestiaccia")
+            return implement.stato_presa(list(commenti), 1, "p1-10841")
 
         presa = "<!-- flow presa ramo=1-x sessione=M1 base=abc123 -->"
         lasciata = "<!-- flow lasciata ramo=1-x -->"
@@ -726,8 +726,8 @@ class Nomi(unittest.TestCase):
         self.assertTrue(stato(c(presa), c(lasciata), c(presa))[1])
 
     def test_stato_della_presa_ignora_estranei_e_rami_di_altre_issue(self):
-        def stato(testo, autore="mattiabestiaccia"):
-            return implement.stato_presa([{"testo": testo, "autore": autore}], 1, "mattiabestiaccia")[0]
+        def stato(testo, autore="p1-10841"):
+            return implement.stato_presa([{"testo": testo, "autore": autore}], 1, "p1-10841")[0]
 
         self.assertIsNone(stato("<!-- flow presa ramo=1-x sessione=M1 base=abc -->", "estraneo"))
         for ramo in ("main", "develop", "2-altra", "10-x", "-D", "1-x/../y", "--force"):

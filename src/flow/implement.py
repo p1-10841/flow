@@ -22,7 +22,7 @@ from flow.fasi import Passi, _esiste, _esito, oggi
 _RIF = re.compile(r"^([A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+)#(\d+)$")
 _SIGLA = re.compile(r"^[A-Za-z0-9._-]+$")
 _PRESA = re.compile(r"<!--\s*flow\s+(presa|lasciata|chiusa)(?:\s+ramo=(\S+))?(?:\s+sessione=(\S+))?(?:\s+base=([0-9a-f]+))?\s*-->")
-OWNER_CON_PULIZIA_REMOTA = ("mattiabestiaccia", "gao318")  # regola pulizia-rami-uniti del corredo
+OWNER_CON_PULIZIA_REMOTA = ("p1-10841", "gao318")  # regola pulizia-rami-uniti del corredo
 # Fasi da cui la presa porta il lavoro a implement; `unito` c'e' perche' un'onda nuova riapre il lavoro (decisione di Mattia).
 FASI_PRIMA_DI_IMPLEMENT = ("vibe", "aim", "unito", "")
 
@@ -30,7 +30,7 @@ FASI_PRIMA_DI_IMPLEMENT = ("vibe", "aim", "unito", "")
 def analizza(riferimento: str) -> tuple[str, int]:
     m = _RIF.match(riferimento)
     if not m:
-        raise ErroreFlow(f"riferimento non valido: «{riferimento}»", "forma attesa: owner/nome#numero, per esempio mattiabestiaccia/flow#3", USO)
+        raise ErroreFlow(f"riferimento non valido: «{riferimento}»", "forma attesa: owner/nome#numero, per esempio p1-10841/flow#3", USO)
     return m.group(1), int(m.group(2))
 
 

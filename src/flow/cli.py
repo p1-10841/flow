@@ -15,7 +15,7 @@ from flow.github import GitHub
 from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
 from flow.uscita import stampa, stampa_errore
 
-REPOSITORY = "https://github.com/mattiabestiaccia/flow"
+REPOSITORY = "https://github.com/p1-10841/flow"
 
 DESCRIZIONE = """\
 flow: il metodo di lavoro in quattro fasi, da un comando solo.
@@ -37,11 +37,11 @@ esempi:
   flow vibe apri pannello-pr --titolo "Pannello delle PR"
   flow vibe registra pannello-pr --vibe vibe.md --reference reference.md
   flow aim registra pannello-pr --aim aim.md
-  flow aim issue pannello-pr --repo mattiabestiaccia/brudr --onda 1 --titolo "Onda 1" --intento intento.md
-  flow implement prendi mattiabestiaccia/brudr#12 --sessione M244
+  flow aim issue pannello-pr --repo p1-10841/brudr --onda 1 --titolo "Onda 1" --intento intento.md
+  flow implement prendi p1-10841/brudr#12 --sessione M244
   flow no-mistake lancia                        dal worktree: intento dalla issue, poi il gate
-  flow implement chiudi mattiabestiaccia/brudr#12
-  flow doctor --repo mattiabestiaccia/brudr     anche i rami e le issue rimasti a meta'
+  flow implement chiudi p1-10841/brudr#12
+  flow doctor --repo p1-10841/brudr     anche i rami e le issue rimasti a meta'
   flow artefatto quadro --out quadro.html       i lavori per fase, come pagina HTML
 
 Ogni comando che scrive accetta --a-vuoto: dice i passi e non scrive nulla.
@@ -103,7 +103,7 @@ def costruisci() -> argparse.ArgumentParser:
         formatter_class=forma,
         help="diagnostica: ambiente e cose rimaste a meta'",
         description="Diagnostica in sola lettura: l'ambiente, poi cio' che e' rimasto a meta' (in Notion se c'e' il token,\nin un repository con --repo). Esce 1 se manca qualcosa o se qualcosa e' rimasto a meta'.\nNon ripara: dice il comando che ripara.\nTocca: nulla.",
-        epilog="esempi:\n  flow doctor\n  flow doctor --breve\n  flow doctor --repo mattiabestiaccia/flow --json",
+        epilog="esempi:\n  flow doctor\n  flow doctor --breve\n  flow doctor --repo p1-10841/flow --json",
     )
     d.add_argument("--breve", action="store_true", help="una riga se tutto e' a posto, altrimenti solo cio' che non va")
     d.add_argument("--repo", metavar="OWNER/NOME", help="controlla anche rami, worktree e issue rimasti a meta' in questo repository")
@@ -180,7 +180,7 @@ def _fasi_notion(sub, comune, forma) -> None:
         formatter_class=forma,
         help="struttura del lavoro: aim.md e issue-intento",
         description="Fase aim. aim.md e' una pagina figlia della riga del lavoro. Ogni onda che tocca un\nrepository GitHub diventa una issue: il testo della issue e' l'intento per il gate.\nTocca: Notion, GitHub.",
-        epilog='esempi:\n  flow aim registra pannello-pr --aim aim.md\n  flow aim issue pannello-pr --repo mattiabestiaccia/brudr --onda 1 --titolo "Onda 1: ossatura" --intento intento.md\n  flow aim leggi pannello-pr',
+        epilog='esempi:\n  flow aim registra pannello-pr --aim aim.md\n  flow aim issue pannello-pr --repo p1-10841/brudr --onda 1 --titolo "Onda 1: ossatura" --intento intento.md\n  flow aim leggi pannello-pr',
     )
     as_ = a.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
     g = as_.add_parser("registra", parents=[comune, scrive, chi], help="carica aim.md e porta il lavoro in fase aim")
@@ -202,7 +202,7 @@ def _fasi_notion(sub, comune, forma) -> None:
         formatter_class=forma,
         help="presa in carico di una issue, pulizia dopo l'unione",
         description="Fase implement. La presa crea il ramo <N>-<titolo> da origin/develop e un worktree dal gestore\ncentrale, e lo scrive sulla issue e in Notion. Dopo l'unione, chiudi pulisce tutto.\nTocca: GitHub (commenti, issue, ramo remoto), Notion, disco (rami e worktree).\nchiudi cancella rami: lo fa solo con la prova d'unione.",
-        epilog="esempi:\n  flow implement prendi mattiabestiaccia/brudr#12 --sessione M244\n  flow implement chiudi mattiabestiaccia/brudr#12 --a-vuoto\n  flow implement lascia mattiabestiaccia/brudr#12 --sessione M244",
+        epilog="esempi:\n  flow implement prendi p1-10841/brudr#12 --sessione M244\n  flow implement chiudi p1-10841/brudr#12 --a-vuoto\n  flow implement lascia p1-10841/brudr#12 --sessione M244",
     )
     ims = im.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
     for nome, aiuto, genitori in (

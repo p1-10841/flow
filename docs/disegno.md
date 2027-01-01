@@ -63,7 +63,7 @@ Ogni voce porta una sigla:
 - **[P]** In fondo al testo una riga nascosta lega la issue al lavoro: `<!-- flow lavoro=<id> onda=<n> -->`. Serve alla diagnostica e non si vede nella pagina.
 - **[P]** Etichetta `flow` su ogni issue aperta dalla CLI.
 - **[P]** Un lavoro senza repository GitHub non ha issue: l'intento resta nella pagina `aim.md`.
-- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `mattiabestiaccia`). Anche l'utente di `gh` che scrive i commenti di presa e di chiusura deve essere in `github.autori`, altrimenti la presa non si rileggerebbe: se non c'è, `prendi`, `chiudi` e `lascia` escono 3 prima di scrivere. Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
+- **[P]** Sicurezza: il testo di una issue diventa istruzione per il gate. In un repository pubblico chiunque può aprire una issue, quindi `implement` e `no-mistake` accettano solo le issue aperte da un autore ammesso (`github.autori`, predefinito `p1-10841`). Anche l'utente di `gh` che scrive i commenti di presa e di chiusura deve essere in `github.autori`, altrimenti la presa non si rileggerebbe: se non c'è, `prendi`, `chiudi` e `lascia` escono 3 prima di scrivere. Chi può modificare il testo di una issue ha già accesso in scrittura al repository.
 
 ## 4. Sottocomandi
 
@@ -266,9 +266,9 @@ tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due
 token_sops = ""       # vedi la guida al token di Notion
 
 [github]
-owner = "mattiabestiaccia"
+owner = "p1-10841"
 ramo_base = "develop"
-autori = "mattiabestiaccia"   # chi può aver aperto una issue-intento, separati da virgola
+autori = "p1-10841"   # chi può aver aperto una issue-intento, separati da virgola
 ```
 
 ## 13. Identità di chi chiama
