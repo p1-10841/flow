@@ -15,7 +15,7 @@ Ogni voce porta una sigla:
 - **[M]** Ha comandi di diagnostica e un `-h` che spiega il contenuto.
 - **[M]** Ha una modalità che produce artefatti HTML, su richiesta.
 - **[M]** Lo strumento si chiama `flow`, in `~/Projects/flow`; il repository nasce pubblico (19 dicembre 2026).
-- **[P]** La CLI tiene stato e passaggi di fase. Le skill `vibe` e `aim` restano per la conversazione e chiamano la CLI nei punti di registrazione.
+- **[P]** La CLI tiene stato e passaggi di fase. Le skill `vibe` e `aim` restano per la conversazione; `aim` chiama la CLI nei punti di registrazione, il vibe lo registra un altro strumento ([sezione 3](#vibe)).
 - **[P]** La CLI non parla mai con Mattia e non fa domande: quando l'uscita non è un terminale non c'è nessuna interazione.
 
 ### Che cosa non è
@@ -28,7 +28,7 @@ Ogni voce porta una sigla:
 
 | Fase | Che cosa succede | Che cosa lascia | Dove resta |
 |---|---|---|---|
-| `vibe` **[M]** | Brainstorming con Mattia | `vibe.md` (distillato, l'attuale `report.md`) e `reference.md` (versione estesa, con i cambi di direzione) | Notion |
+| `vibe` **[M]** | Brainstorming con Mattia | Un vibe nel registro dei vibe, scritto da un altro strumento ([sezione 3](#vibe)) | Notion |
 | `aim` **[M]** | Struttura del lavoro: condizioni di riuscita, budget, vincoli, onde, sequenza e parallelo a grandi linee | `aim.md`; una issue-intento per ogni pezzo di lavoro (M212-S36) | Notion; GitHub |
 | `implement` **[M]** | Un agente prende in carico, fa poche domande, poi parte. Strategia secondo il tipo di sessione; per ora sessioni di meta con sessioni annidate e subagenti | Ramo, worktree, commit, commenti sulla issue | GitHub |
 | `no-mistake` **[M]** | Revisione; si alterna con `implement` fino alla richiesta di unione | Corsa del gate, richiesta di unione | GitHub |
@@ -225,7 +225,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 | Lavoro fermo | Riga in `implement` o `no-mistake` non cambiata da più di sette giorni | solo segnalazione |
 | Intento locale | File di intento rimasto nella cartella temporanea | cancellarlo |
 
-- **[P]** In questa onda `doctor` fa «Fase indietro» (con Notion), «Unito non pulito» (anche con il ramo rimasto solo su origin, o senza ramo, dalla richiesta di unione unita), «Worktree abbandonato» per le cartelle sparite, «Ramo senza issue», «Lavoro fermo» e, di «Riga senza documenti», solo `aim.md`. «Issue orfana», «Intento locale» e il controllo di `vibe.md` arrivano in un'onda successiva.
+- **[P]** In questa onda `doctor` fa «Fase indietro» (con Notion), «Unito non pulito» (anche con il ramo rimasto solo su origin, o senza ramo, dalla richiesta di unione unita), «Worktree abbandonato» per le cartelle sparite, «Ramo senza issue», «Lavoro fermo» e, di «Riga senza documenti», solo `aim.md`. «Issue orfana» e «Intento locale» arrivano in un'onda successiva.
 - **[P]** `doctor` non ripara. Dice il comando esatto; chi ripara è il comando di fase, che è riprendibile.
 - **[P]** `doctor --breve` stampa una riga sola quando tutto è a posto: è la forma per un aggancio di avvio.
 
@@ -259,7 +259,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 | Momento | Che cosa farebbe | Perché |
 |---|---|---|
 | Avvio della sessione | Mostra i lavori della sessione e i rimasti a metà | Sostituisce la lettura del backlog all'avvio |
-| Fine del turno | Avvisa se la sessione ha un lavoro in `implement` con commit non inviati, o un vibe non registrato | È il punto in cui un pezzo si perde |
+| Fine del turno | Avvisa se la sessione ha un lavoro in `implement` con commit non inviati | È il punto in cui un pezzo si perde |
 | Dopo `git merge` o `gh pr merge` | Ricorda `implement chiudi` | Pulizia dopo l'unione |
 | Prima di `git worktree add` a mano | Ricorda `implement prendi` | Tiene unico il gestore dei worktree |
 
@@ -313,6 +313,6 @@ Non decise da nessuno; le più importanti vanno a Mattia quando servono.
 1. Quando e come `develop` passa in `main`.
 2. Come le app (Claude desktop, Codex, Antigravity) entrano in un worktree di treehouse invece di crearne uno loro.
 3. Se e quando spegnere `atelier-ai` e `tasks-axi`, e che cosa migrare.
-4. Come le skill `vibe` e `aim` chiamano la CLI: bozze in `bozze/`, da proporre come ramo di agents-kit.
+4. Come la skill `aim` chiama la CLI, e che cosa ne usa `vibe`: bozze in `bozze/`, da proporre come ramo di agents-kit.
 5. Nome definitivo del comando; la convenzione del corredo vorrebbe un suffisso (`-ai`).
 6. Come ogni famiglia di agenti riceve il token di Notion nel suo ambiente.

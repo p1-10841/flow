@@ -5,4 +5,4 @@ Proposte di questa sessione (M244), **non installate**. Toccano la configurazion
 | File | Che cos'è |
 |---|---|
 | `agganci.md` | Dove un aggancio (hook) aiuterebbe a non perdere passaggi, e con quale testo |
-| `skill-vibe-e-aim.md` | Come le skill `vibe` e `aim` chiamerebbero la CLI al posto di `atelier-ai` |
+| `skill-vibe-e-aim.md` | Che cosa cambierebbe nelle skill `vibe` e `aim` con la CLI |

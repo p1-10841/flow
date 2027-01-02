@@ -24,7 +24,7 @@ La pagina è statica: mostra lo stato al momento in cui è stata generata. La CL
 
 ## Capabilities and Constraints
 
-- Dati di un lavoro: nome, id, fase, attesa (`nessuna`, `Mattia`, `quota`, `altro lavoro`), repository, issue, richieste di unione, agente, sessione, giorno di apertura e di ultimo cambio.
+- Dati di un lavoro: nome, id, fase, attesa (`nessuna`, `Mattia`, `quota`, `altro lavoro`) e giorno in cui è cominciata, vibe di origine, repository, issue, richieste di unione, agente, sessione, giorno di apertura e di ultimo cambio.
 - Un solo file, nessuna richiesta di rete, nessuno script necessario per leggere.
 - Soggetti successivi, non ancora disegnati: `lavoro <id>`, `doctor`.
 
