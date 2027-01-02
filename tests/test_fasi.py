@@ -147,6 +147,8 @@ class Lavoro(Base):
             (404, "Could not find page", "/v1/pages/", ["lavoro", "apri", "pannello", "--vibe", vibe]),
         )
         self.ok("notion", "prepara")
+        self.ok("lavoro", "apri", "letto", "--vibe", self.finto.vibe_nuovo())
+        casi += ((404, "Could not find page", "/markdown", ["vibe", "leggi", "letto"]),)
         for stato, messaggio, dove, argv in casi:
             with self.subTest(stato=stato, argv=argv):
                 registro = REGISTRO if dove == "/query" else ""

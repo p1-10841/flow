@@ -151,7 +151,7 @@ def vibe_leggi(notion, id_lavoro: str):
     if not lavoro.vibe:
         raise ErroreFlow(f"il lavoro «{id_lavoro}» non nasce da un vibe", f"flow stato {id_lavoro}", PRECONDIZIONE)
     vibe = notion.vibe(lavoro.vibe)
-    testo = notion.leggi_pagina(vibe.pagina)
+    testo = notion.leggi_pagina(vibe.pagina, registro=True)
     return {"lavoro": id_lavoro, "vibe": vibe.url, "titolo": vibe.titolo, "markdown": testo}, f"# {vibe.titolo}\n\n{testo}"
 
 

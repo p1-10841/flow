@@ -335,8 +335,8 @@ class Notion:
             if not r.get("has_more") or not cursore:
                 return [v for v in esiti if v.concluso]
 
-    def leggi_pagina(self, pagina: str) -> str:
-        r = self._chiama("GET", f"/v1/pages/{pagina}/markdown", query={"markdown_version": "v2"})
+    def leggi_pagina(self, pagina: str, registro: bool = False) -> str:
+        r = self._chiama("GET", f"/v1/pages/{pagina}/markdown", query={"markdown_version": "v2"}, registro=registro)
         if r.get("truncated"):
             raise ErroreFlow("Notion ha restituito la pagina tagliata", "la pagina e' troppo lunga per una lettura sola: dividila in Notion", SERVIZIO)
         return r.get("markdown", "")
