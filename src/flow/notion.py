@@ -3,9 +3,13 @@
 Parla con l'API di Notion via HTTP, con la sola libreria standard. Il token
 arriva dal chiamante e non compare mai in un errore o in un valore restituito.
 Forma delle chiamate: Context7 /websites/developers_notion_guides, versione
-2026-03-11, Markdown v2 (letto il 19 dicembre 2026).
+2026-03-11, Markdown v2 (letto il 19 dicembre 2026); schema di una sorgente dati
+letto e aggiornato con GET e PATCH /v1/data_sources/{id} (letto il 2 gennaio 2027).
+
+Il registro dei vibe e' un'altra sorgente dati, che flow legge soltanto.
 """
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -19,7 +23,9 @@ NOME_TABELLA = "Lavori"
 FASI = ("vibe", "aim", "implement", "no-mistake", "unito", "chiuso", "scartato")
 ATTESE = ("nessuna", "Mattia", "quota", "altro lavoro")
 AGENTI = ("claude", "codex", "pi", "antigravity")
-DOCUMENTI = ("vibe.md", "reference.md", "aim.md")
+DOCUMENTI = ("aim.md",)
+GRADO_CONCLUSO = "Vibe concluso"
+STATO_SCARTATO = "Scartata"
 
 # nome della proprieta' -> tipo in Notion
 SCHEMA = {
@@ -27,6 +33,8 @@ SCHEMA = {
     "Id": "rich_text",
     "Fase": "select",
     "Attesa": "select",
+    "Attesa dal": "date",
+    "Vibe": "url",
     "Repository": "rich_text",
     "Issue": "rich_text",
     "PR": "rich_text",
@@ -37,7 +45,7 @@ SCHEMA = {
 }
 OPZIONI = {"Fase": FASI, "Attesa": ATTESE, "Agente": AGENTI}
 CAMPI = {  # proprieta' -> attributo di Lavoro
-    "Nome": "nome", "Id": "id", "Fase": "fase", "Attesa": "attesa", "Repository": "repository", "Issue": "issue",
+    "Nome": "nome", "Id": "id", "Fase": "fase", "Attesa": "attesa", "Attesa dal": "attesa_dal", "Vibe": "vibe", "Repository": "repository", "Issue": "issue",
     "PR": "pr", "Agente": "agente", "Sessione": "sessione", "Aperto": "aperto", "Cambiato": "cambiato",
 }
 
@@ -50,6 +58,8 @@ class Lavoro:
     nome: str = ""
     fase: str = ""
     attesa: str = ""
+    attesa_dal: str = ""
+    vibe: str = ""
     repository: str = ""
     issue: str = ""
     pr: str = ""
@@ -86,7 +96,33 @@ def _in_notion(tipo: str, valore: str) -> dict:
         return {"select": {"name": valore} if valore else None}
     if tipo == "date":
         return {"date": {"start": valore} if valore else None}
+    if tipo == "url":
+        return {"url": valore or None}
     raise ValueError(tipo)
+
+
+def id_pagina(riferimento: str) -> str:
+    """I 32 caratteri esadecimali di una pagina, da un id o da un indirizzo di Notion; stringa vuota se non ci sono."""
+    coda = riferimento.strip().split("?")[0].split("#")[0].rstrip("/").rsplit("/", 1)[-1]
+    m = re.search(r"([0-9a-f]{32})$", coda.replace("-", "").lower())
+    return m.group(1) if m else ""
+
+
+def _senza_trattini(identificativo: str) -> str:
+    return identificativo.replace("-", "").strip().lower()
+
+
+@dataclass
+class Vibe:
+    pagina: str = ""
+    url: str = ""
+    titolo: str = ""
+    grado: str = ""
+    stato: str = ""
+
+    @property
+    def concluso(self) -> bool:
+        return self.grado == GRADO_CONCLUSO and self.stato != STATO_SCARTATO
 
 
 def _da_notion(tipo: str, prop: dict) -> str:
@@ -96,19 +132,22 @@ def _da_notion(tipo: str, prop: dict) -> str:
         return (prop.get("select") or {}).get("name", "")
     if tipo == "date":
         return (prop.get("date") or {}).get("start", "")
+    if tipo == "url":
+        return prop.get("url") or ""
     return ""
 
 
 class Notion:
-    def __init__(self, token: str, pagina_madre: str, tabella: str = "", trasporto=_http):
+    def __init__(self, token: str, pagina_madre: str, tabella: str = "", trasporto=_http, registro: str = ""):
         self._token = token
         self.pagina_madre = pagina_madre
         self._tabella = tabella
+        self._registro = registro.strip()
         self._trasporto = trasporto
 
     # --- trasporto -------------------------------------------------------
 
-    def _chiama(self, metodo: str, percorso: str, corpo: dict | None = None, query: dict | None = None) -> dict:
+    def _chiama(self, metodo: str, percorso: str, corpo: dict | None = None, query: dict | None = None, registro: bool = False) -> dict:
         url = BASE + percorso + ("?" + urllib.parse.urlencode(query) if query else "")
         intestazioni = {"Authorization": f"Bearer {self._token}", "Notion-Version": VERSIONE, "Content-Type": "application/json"}
         stato, grezzo = self._trasporto(metodo, url, intestazioni, json.dumps(corpo).encode() if corpo is not None else None)
@@ -121,12 +160,20 @@ class Notion:
         messaggio = dati.get("message") or f"risposta {stato}"
         if stato == 401:
             raise ErroreFlow("Notion rifiuta il token", "Mattia controlla FLOW_NOTION_TOKEN: docs/notion-token.md", PRECONDIZIONE)
+        if registro and stato in (400, 404):
+            raise ErroreFlow(
+                f"il registro dei vibe non risponde a {metodo} {percorso}: {messaggio}",
+                "controlla il link del vibe, che notion.registro sia l'id della sorgente dati del registro, con la colonna «Grado», e che la pagina del registro sia condivisa con il collegamento flow: docs/notion-token.md",
+                PRECONDIZIONE,
+            )
         if stato == 404:
             raise ErroreFlow(
                 f"Notion non trova l'oggetto di {metodo} {percorso}: {messaggio}",
                 "la pagina «Lavori» va condivisa con il collegamento flow, e notion.pagina_madre deve essere il suo id: docs/notion-token.md",
                 PRECONDIZIONE,
             )
+        if stato == 400 and "is not a property that exists" in messaggio:
+            raise ErroreFlow(f"alla tabella «Lavori» manca una colonna: {messaggio}", "flow notion prepara", PRECONDIZIONE)
         if stato == 429:
             raise ErroreFlow("Notion chiede di rallentare (429)", "aspetta un minuto e rilancia lo stesso comando", SERVIZIO)
         raise ErroreFlow(f"Notion ha risposto {stato} a {metodo} {percorso}: {messaggio}", "rilancia lo stesso comando; se si ripete, flow doctor", SERVIZIO)
@@ -166,9 +213,7 @@ class Notion:
         gia = self.cerca_tabella()
         if gia:
             return gia, False
-        proprieta = {}
-        for nome, tipo in SCHEMA.items():
-            proprieta[nome] = {tipo: {"options": [{"name": o} for o in OPZIONI[nome]]} if tipo == "select" else {}}
+        proprieta = {nome: self._colonna(nome) for nome in SCHEMA}
         r = self._chiama(
             "POST",
             "/v1/databases",
@@ -183,6 +228,20 @@ class Notion:
             raise ErroreFlow("Notion ha creato la tabella ma non ha detto la sua sorgente dati", "rilancia: flow notion prepara", SERVIZIO)
         self._tabella = sorgenti[0]["id"]
         return self._tabella, True
+
+    @staticmethod
+    def _colonna(nome: str) -> dict:
+        tipo = SCHEMA[nome]
+        return {tipo: {"options": [{"name": o} for o in OPZIONI[nome]]} if tipo == "select" else {}}
+
+    def colonne_mancanti(self) -> list[str]:
+        """Le colonne di SCHEMA che la tabella non ha ancora, nell'ordine di SCHEMA."""
+        presenti = self._chiama("GET", f"/v1/data_sources/{self.tabella()}").get("properties") or {}
+        return [nome for nome in SCHEMA if nome not in presenti]
+
+    def aggiungi_colonne(self, nomi: list[str]) -> None:
+        """Aggiunge colonne alla tabella; quelle che ci sono gia' non vengono nominate, quindi restano come sono."""
+        self._chiama("PATCH", f"/v1/data_sources/{self.tabella()}", {"properties": {nome: self._colonna(nome) for nome in nomi}})
 
     # --- lavori ----------------------------------------------------------
 
@@ -229,6 +288,59 @@ class Notion:
         props = {nome: _in_notion(SCHEMA[nome], valore) for nome, valore in campi.items()}
         return self._lavoro(self._chiama("PATCH", f"/v1/pages/{pagina}", {"properties": props}))
 
+    # --- registro dei vibe (sola lettura) --------------------------------
+
+    def registro(self) -> str:
+        if not self._registro:
+            raise ErroreFlow(
+                "notion.registro e' vuota: flow non sa dove sono i vibe",
+                'scrivi in config.toml, sezione [notion]: registro = "<id della sorgente dati del registro>"; la pagina del registro va condivisa con il collegamento flow',
+                PRECONDIZIONE,
+            )
+        return self._registro
+
+    @staticmethod
+    def _vibe(pagina: dict) -> Vibe:
+        props = pagina.get("properties", {})
+        titolo = next((_da_notion("title", p) for p in props.values() if p.get("type") == "title" or "title" in p), "")
+        return Vibe(
+            pagina=id_pagina(pagina.get("id", "")),
+            url=pagina.get("url", ""),
+            titolo=titolo,
+            grado=_da_notion("select", props.get("Grado", {})),
+            stato=_da_notion("select", props.get("Stato", {})),
+        )
+
+    def vibe(self, riferimento: str) -> Vibe:
+        """Un vibe del registro, da un id o da un indirizzo. Rifiuta una pagina che non sta nel registro."""
+        registro = self.registro()
+        pagina = id_pagina(riferimento)
+        if not pagina:
+            raise ErroreFlow(f"«{riferimento}» non e' l'id o l'indirizzo di una pagina di Notion", "copia il link del vibe dal registro, oppure: flow vibe pronti", PRECONDIZIONE)
+        r = self._chiama("GET", f"/v1/pages/{pagina}", registro=True)
+        madre = r.get("parent") or {}
+        if _senza_trattini(madre.get("data_source_id", "")) != _senza_trattini(registro):
+            raise ErroreFlow(f"la pagina «{riferimento}» non sta nel registro dei vibe", "scegli un vibe con: flow vibe pronti", PRECONDIZIONE)
+        return self._vibe(r)
+
+    def vibe_conclusi(self) -> list[Vibe]:
+        esiti, cursore = [], None
+        while True:
+            corpo = {"page_size": 100, "result_type": "page", "filter": {"property": "Grado", "select": {"equals": GRADO_CONCLUSO}}}
+            if cursore:
+                corpo["start_cursor"] = cursore
+            r = self._chiama("POST", f"/v1/data_sources/{self.registro()}/query", corpo, registro=True)
+            esiti += [self._vibe(p) for p in r.get("results", []) if p.get("object", "page") == "page"]
+            cursore = r.get("next_cursor")
+            if not r.get("has_more") or not cursore:
+                return [v for v in esiti if v.concluso]
+
+    def leggi_pagina(self, pagina: str, registro: bool = False) -> str:
+        r = self._chiama("GET", f"/v1/pages/{pagina}/markdown", query={"markdown_version": "v2"}, registro=registro)
+        if r.get("truncated"):
+            raise ErroreFlow("Notion ha restituito la pagina tagliata", "la pagina e' troppo lunga per una lettura sola: dividila in Notion", SERVIZIO)
+        return r.get("markdown", "")
+
     # --- documenti -------------------------------------------------------
 
     def documenti(self, pagina: str) -> dict:
@@ -239,10 +351,7 @@ class Notion:
         figlia = self.documenti(pagina).get(titolo)
         if not figlia:
             return None
-        r = self._chiama("GET", f"/v1/pages/{figlia}/markdown", query={"markdown_version": "v2"})
-        if r.get("truncated"):
-            raise ErroreFlow(f"Notion ha restituito {titolo} tagliato", "il documento e' troppo lungo per una lettura sola: dividilo in Notion", SERVIZIO)
-        return r.get("markdown", "")
+        return self.leggi_pagina(figlia)
 
     def scrivi_documento(self, pagina: str, titolo: str, markdown: str) -> str:
         """Crea o sostituisce un documento. Restituisce «creato» o «sostituito»."""

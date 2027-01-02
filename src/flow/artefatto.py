@@ -195,14 +195,25 @@ def _chiavi(lavori) -> dict[int, str]:
     return chiavi
 
 
+def _da_quanto(inizio: str, oggi: date) -> str:
+    """«da oggi», «da ieri», «da N giorni»; vuoto se la data manca, non si legge o è nel futuro."""
+    giorno = _giorno(inizio)
+    if giorno is None or giorno > oggi:
+        return ""
+    giorni = (oggi - giorno).days
+    return " da oggi" if giorni == 0 else " da ieri" if giorni == 1 else f" da {giorni} giorni"
+
+
 def _card_grande(lavoro, oggi: date, chiave: str) -> str:
-    # «cambiato» è l'ultimo cambio della riga, non l'inizio dell'attesa: la pagina non dice da quando aspetta.
-    quando = _data_breve(lavoro.cambiato, oggi)
+    # «Attesa dal» è l'inizio dell'attesa. Una riga che non lo ha (attesa messa a mano, o prima che il campo
+    # esistesse) mostra l'ultimo cambio, che non è l'inizio: perciò lì la frase non dice da quanto.
+    da_quanto = _da_quanto(lavoro.attesa_dal, oggi)
+    quando = "" if da_quanto else _data_breve(lavoro.cambiato, oggi)
     sinistra = [escape(x) for x in (_fase(lavoro), lavoro.repository, lavoro.sessione) if x] + _rimandi(lavoro)
     destra = f"<span>ultimo cambio: {escape(quando)}</span>" if quando else ""
     return (
         f'<article class="card tu grande" id="a-{chiave}" tabindex="-1" data-id="{chiave}">'
-        f"{_titolo(lavoro)}<p>{escape(IN_FASE[_fase(lavoro)])}</p><p>Aspetta una tua scelta.</p>"
+        f"{_titolo(lavoro)}<p>{escape(IN_FASE[_fase(lavoro)])}</p><p>Aspetta una tua scelta{da_quanto}.</p>"
         f'<div class="meta"><span>{" · ".join(sinistra)}</span>{destra}</div></article>'
     )
 
@@ -226,7 +237,7 @@ def quadro(lavori, adesso: datetime, cartella_caratteri: Path | None = None) -> 
     oggi = adesso.date()
     aperti = [l for l in lavori if _fase(l) in FASE_ORDINE]
     aperti.sort(key=lambda l: (FASE_ORDINE[_fase(l)], l.attesa != ASPETTA_MATTIA, l.cambiato or "9", l.id))
-    in_attesa = sorted((l for l in aperti if l.attesa == ASPETTA_MATTIA), key=lambda l: (l.cambiato or "9", l.id))
+    in_attesa = sorted((l for l in aperti if l.attesa == ASPETTA_MATTIA), key=lambda l: (l.attesa_dal or l.cambiato or "9", l.id))
 
     quanti = "Nessun lavoro aperto" if not aperti else "1 lavoro aperto" if len(aperti) == 1 else f"{len(aperti)} lavori aperti"
     if in_attesa:

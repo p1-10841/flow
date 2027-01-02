@@ -55,7 +55,7 @@ class ConRepository(unittest.TestCase):
         self.finto.tabelle["db0"] = "ds0"
         self.gh = GhFinto()
         self.argomenti_comuni = ["--cartella", str(self.clone)]
-        self.flow("vibe", "apri", "pannello", "--titolo", "Pannello")
+        self.flow("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Pannello")
         aim, intento = self.tmp / "aim.md", self.tmp / "intento.md"
         aim.write_text("# Aim\n"), intento.write_text("## Richiesta\n\nUna cosa.\n")
         self.flow("aim", "registra", "pannello", "--aim", str(aim))
@@ -648,10 +648,12 @@ class DoctorRepo(ConRepository):
         self.assertTrue(any("worktree prune" in c["rimedio"] for c in trovati))
 
     def test_notion_lavoro_in_aim_senza_documento(self):
-        self.flow("vibe", "apri", "monco", "--titolo", "Monco")
-        self.finto.righe["p99"] = json.loads(json.dumps(self.finto.righe["p1"]))
+        self.flow("lavoro", "apri", "monco", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Monco")
+        # «monco» nasce da un vibe concluso: in aim senza aim.md e' un lavoro appena nato, non un lavoro a meta'.
+        self.finto.righe["p99"] = json.loads(json.dumps(next(iter(self.finto.righe.values()))))
         self.finto.righe["p99"]["Id"]["rich_text"][0]["plain_text"] = "senza-aim"
         self.finto.righe["p99"]["Fase"] = {"select": {"name": "aim"}}
+        self.finto.righe["p99"]["Vibe"] = {"url": None}
         trovati = self.a_meta(self.doctor())
         self.assertEqual([c["nome"] for c in trovati], ["lavoro senza-aim"])
 

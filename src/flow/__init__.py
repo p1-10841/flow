@@ -1,6 +1,6 @@
 """flow: la CLI del metodo di lavoro vibe -> aim -> implement <-> no-mistake."""
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 PYTHON_MINIMO = (3, 11)
 
 

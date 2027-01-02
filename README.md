@@ -8,7 +8,9 @@ Il nome `flow` l'ha deciso Mattia il 19 dicembre 2026.
 
 Tiene lo stato di un lavoro mentre attraversa le quattro fasi, e fa i passaggi di fase con un comando solo:
 
-- `vibe` e `aim` restano scritti in Notion;
+- `vibe` sta nel registro dei vibe di Notion, che un altro strumento scrive: `flow` lo legge soltanto, e fa nascere un lavoro da un vibe concluso;
+- `aim` resta scritto in Notion, sotto la riga del lavoro;
+- `attesa` dice chi o che cosa un lavoro aspetta, e da quando;
 - `implement` e `no-mistake` restano scritti in GitHub: issue, rami, richieste di unione, commenti;
 - `doctor` trova ciò che è rimasto a metà o non registrato;
 - `artefatto quadro` stampa una pagina HTML, in un file solo, con i lavori aperti per fase e quelli che aspettano una scelta.

@@ -12,10 +12,11 @@ import urllib.parse
 
 from pathlib import Path
 
-from flow.notion import Notion
+from flow.notion import SCHEMA, Notion
 from flow.worktree import git
 
 MADRE = "madre"
+REGISTRO = "aaaaaaaa-0000-4000-8000-000000000001"
 
 
 class NotionFinto:
@@ -25,19 +26,48 @@ class NotionFinto:
         self.righe = {}  # id pagina -> proprieta'
         self.figlie = {}  # id pagina madre -> [(id, titolo)]
         self.markdown = {}  # id pagina -> testo
+        self.colonne = {}  # id sorgente dati -> nomi delle colonne; assente = tutte quelle di SCHEMA
+        self.vibe = {}  # id pagina (con trattini) -> proprieta' della riga del registro
         self.chiamate = []  # (metodo, percorso)
         self.token_visti = set()
         self.rompi = None  # funzione (metodo, percorso) -> (stato, corpo) | None
 
     def cliente(self, **altro) -> Notion:
+        altro.setdefault("registro", REGISTRO)
         return Notion("token-finto", MADRE, trasporto=self, **altro)
+
+    def vibe_nuovo(self, titolo="Un vibe", grado="Vibe concluso", stato="", testo="Intento.\n") -> str:
+        """Aggiunge un vibe al registro finto e restituisce il suo indirizzo, nella forma che da' Notion."""
+        h = f"{next(self._n):032x}"
+        pid = f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+        self.vibe[pid] = {
+            "Nota": {"id": "title", "type": "title", "title": [{"plain_text": titolo, "text": {"content": titolo}}]},
+            "Grado": {"type": "select", "select": {"name": grado} if grado else None},
+            "Stato": {"type": "select", "select": {"name": stato} if stato else None},
+        }
+        self.markdown[pid] = testo
+        return self._indirizzo_vibe(pid)
+
+    def _indirizzo_vibe(self, pid):
+        return f"https://app.notion.com/p/{pid.replace('-', '')}"
+
+    def _pagina_vibe(self, pid):
+        return {"object": "page", "id": pid, "url": self._indirizzo_vibe(pid), "parent": {"type": "data_source_id", "data_source_id": REGISTRO}, "properties": self.vibe[pid]}
+
+    def _colonne(self, sid):
+        return self.colonne.setdefault(sid, set(SCHEMA))
+
+    def _colonna_assente(self, props):
+        sid = next(iter(self.tabelle.values()), None)
+        return next((n for n in props if n not in self._colonne(sid)), None)
 
     @property
     def scritture(self):
         return [c for c in self.chiamate if c[0] in ("POST", "PATCH") and not c[1].endswith("/query")]
 
     def _pagina(self, pid):
-        return {"object": "page", "id": pid, "url": f"https://notion.finta/{pid}", "properties": self.righe[pid]}
+        sid = next(iter(self.tabelle.values()), "")
+        return {"object": "page", "id": pid, "url": f"https://notion.finta/{pid}", "parent": {"type": "data_source_id", "data_source_id": sid}, "properties": self.righe[pid]}
 
     @staticmethod
     def _con_plain(props):
@@ -78,8 +108,16 @@ class NotionFinto:
             assert set(dati["initial_data_source"]["properties"]) >= {"Nome", "Id", "Fase"}
             did, sid = f"db{next(self._n)}", f"ds{next(self._n)}"
             self.tabelle[did] = sid
+            self.colonne[sid] = set(dati["initial_data_source"]["properties"])
             return 200, {"id": did, "data_sources": [{"id": sid}]}
         if m := re.fullmatch(r"/v1/data_sources/([^/]+)/query", percorso):
+            if m.group(1) == REGISTRO:
+                f = dati["filter"]
+                assert f["property"] == "Grado", f
+                esiti = [self._pagina_vibe(pid) for pid, props in self.vibe.items() if (props["Grado"]["select"] or {}).get("name") == f["select"]["equals"]]
+                inizio = int(dati.get("start_cursor") or 0)
+                altro = inizio + 2 < len(esiti)
+                return 200, {"results": esiti[inizio : inizio + 2], "has_more": altro, "next_cursor": str(inizio + 2) if altro else None}
             if m.group(1) not in self.tabelle.values():
                 return 404, {"code": "object_not_found", "message": "Could not find data source"}
             esiti = []
@@ -98,10 +136,20 @@ class NotionFinto:
             pezzo = esiti[inizio : inizio + 2]
             altro = inizio + 2 < len(esiti)
             return 200, {"results": pezzo, "has_more": altro, "next_cursor": str(inizio + 2) if altro else None}
+        if m := re.fullmatch(r"/v1/data_sources/([^/]+)", percorso):
+            sid = m.group(1)
+            if sid not in self.tabelle.values():
+                return 404, {"code": "object_not_found", "message": "Could not find data source"}
+            if metodo == "PATCH":
+                # come il servizio vero: le colonne non nominate restano come sono
+                self._colonne(sid).update(dati["properties"])
+            return 200, {"object": "data_source", "id": sid, "properties": {n: {"type": SCHEMA.get(n, "rich_text")} for n in self._colonne(sid)}}
         if metodo == "POST" and percorso == "/v1/pages":
             pid = f"p{next(self._n)}"
             if "data_source_id" in dati["parent"]:
                 assert dati["parent"]["data_source_id"] in self.tabelle.values()
+                if assente := self._colonna_assente(dati["properties"]):
+                    return 400, {"code": "validation_error", "message": f"{assente} is not a property that exists."}
                 self.righe[pid] = self._con_plain(dati["properties"])
                 return 200, self._pagina(pid)
             assert dati["markdown_version"] == "v2"
@@ -112,13 +160,25 @@ class NotionFinto:
             return 200, {"object": "page", "id": pid}
         if m := re.fullmatch(r"/v1/pages/([^/]+)/markdown", percorso):
             pid = m.group(1)
+            if re.fullmatch(r"[0-9a-f]{32}", pid):
+                pid = f"{pid[:8]}-{pid[8:12]}-{pid[12:16]}-{pid[16:20]}-{pid[20:]}"
             if metodo == "GET":
                 assert query == {"markdown_version": "v2"}
                 return 200, {"object": "page_markdown", "id": pid, "markdown": self.markdown[pid], "truncated": False}
             assert dati["type"] == "replace_content" and dati["markdown_version"] == "v2"
             self.markdown[pid] = dati["replace_content"]["new_str"]
             return 200, {"object": "page_markdown", "id": pid}
+        if metodo == "GET" and (m := re.fullmatch(r"/v1/pages/([^/]+)", percorso)):
+            h = m.group(1)
+            pid = f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}" if "-" not in h else h
+            if pid in self.vibe:
+                return 200, self._pagina_vibe(pid)
+            if h in self.righe:
+                return 200, self._pagina(h)
+            return 404, {"code": "object_not_found", "message": "Could not find page"}
         if metodo == "PATCH" and (m := re.fullmatch(r"/v1/pages/([^/]+)", percorso)):
+            if assente := self._colonna_assente(dati["properties"]):
+                return 400, {"code": "validation_error", "message": f"{assente} is not a property that exists."}
             self.righe[m.group(1)].update(self._con_plain(dati["properties"]))
             return 200, self._pagina(m.group(1))
         return 400, {"code": "validation_error", "message": f"chiamata non prevista: {metodo} {percorso}"}
@@ -132,6 +192,8 @@ class NotionFinto:
                     return (p["select"] or {}).get("name", "")
                 if "date" in p:
                     return (p["date"] or {}).get("start", "")
+                if "url" in p:
+                    return p["url"] or ""
                 return "".join(x["plain_text"] for x in p.get("rich_text") or p.get("title") or [])
         raise KeyError(id_lavoro)
 
