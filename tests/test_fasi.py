@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from tests.aiuto import lancia
-from tests.finti import GhFinto, NotionFinto
+from tests.finti import REGISTRO, GhFinto, NotionFinto
 
 from flow.github import GitHub
 
@@ -40,108 +40,208 @@ class Base(unittest.TestCase):
         return out
 
     def fino_ad_aim(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Pannello")
         self.ok("aim", "registra", "pannello", "--aim", self.file("aim.md", "# Aim\n\nFatto quando: X\n"))
 
 
-class Vibe(Base):
-    def test_apri_crea_la_riga_in_fase_vibe_con_chi_chiama(self):
-        out = self.ok("vibe", "apri", "pannello", "--titolo", "Pannello delle PR", "--sessione", "M9", FLOW_AGENTE="codex")
+class Lavoro(Base):
+    """Un lavoro nasce da un vibe concluso del registro, che flow legge soltanto (issue 17)."""
+
+    def test_apri_crea_la_riga_in_fase_aim_collegata_al_vibe(self):
+        vibe = self.finto.vibe_nuovo("Pannello delle PR")
+        out = self.ok("lavoro", "apri", "pannello", "--vibe", vibe, "--sessione", "M9", FLOW_AGENTE="codex")
         self.assertIn("fatto:", out)
         self.assertEqual(self.finto.campo("pannello", "Nome"), "Pannello delle PR")
-        self.assertEqual(self.finto.campo("pannello", "Fase"), "vibe")
+        self.assertEqual(self.finto.campo("pannello", "Fase"), "aim")
+        self.assertEqual(self.finto.campo("pannello", "Vibe"), vibe)
         self.assertEqual(self.finto.campo("pannello", "Agente"), "codex")
         self.assertEqual(self.finto.campo("pannello", "Sessione"), "M9")
         self.assertRegex(self.finto.campo("pannello", "Aperto"), r"^\d{4}-\d\d-\d\d$")
 
+    def test_il_titolo_dato_vince_su_quello_del_vibe_e_l_id_nudo_vale_come_l_indirizzo(self):
+        vibe = self.finto.vibe_nuovo("Titolo del vibe")
+        self.ok("lavoro", "apri", "pannello", "--vibe", vibe.rsplit("/", 1)[-1], "--titolo", "Titolo mio")
+        self.assertEqual(self.finto.campo("pannello", "Nome"), "Titolo mio")
+        self.assertEqual(self.finto.campo("pannello", "Vibe"), vibe)
+
     def test_apri_due_volte_non_crea_doppioni(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        vibe = self.finto.vibe_nuovo()
+        self.ok("lavoro", "apri", "pannello", "--vibe", vibe)
         scritture = len(self.finto.scritture)
-        out = self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        self.assertIn("nulla e' cambiato", out)
+        self.assertIn("nulla e' cambiato", self.ok("lavoro", "apri", "pannello", "--vibe", vibe))
         self.assertEqual(len(self.finto.righe), 1)
         self.assertEqual(len(self.finto.scritture), scritture)
 
-    def test_senza_agente_dichiarato_la_colonna_resta_vuota(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello", CLAUDECODE="1", CLAUDE_CONFIG_DIR="/x", CODEX_HOME="/y", PI_CODING_AGENT_DIR="/z")
-        self.assertEqual(self.finto.campo("pannello", "Agente"), "")
+    def test_un_vibe_non_concluso_o_scartato_si_rifiuta_senza_scrivere(self):
+        casi = {
+            "Grado": self.finto.vibe_nuovo("Idee", grado="Idee raccolte"),
+            "vuoto": self.finto.vibe_nuovo("Nota", grado=""),
+            "scartato": self.finto.vibe_nuovo("Buttato", stato="Scartata"),
+        }
+        for atteso, vibe in casi.items():
+            with self.subTest(atteso):
+                codice, _, err = self.flow("lavoro", "apri", "pannello", "--vibe", vibe)
+                self.assertEqual(codice, 3)
+                self.assertIn(atteso, err)
+        self.assertEqual(self.finto.scritture, [])
 
-    def test_id_o_repository_con_a_capo_finale_escono_due_senza_scrivere(self):
-        codice, _, _ = self.flow("vibe", "apri", "pannello\n", "--titolo", "x")
-        self.assertEqual(codice, 2)
-        self.assertEqual(self.finto.chiamate, [])
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        self.ok("aim", "registra", "pannello", "--aim", self.file("aim.md", "# Aim\n"))
-        codice, _, _ = self.flow("aim", "issue", "pannello", "--repo", REPO + "\n", "--onda", "1", "--titolo", "t", "--intento", self.file("i.md", "x"))
-        self.assertEqual(codice, 2)
-        self.assertEqual(self.gh.comandi, [])
+    def test_una_pagina_fuori_dal_registro_o_un_riferimento_sbagliato_si_rifiutano(self):
+        self.ok("aim", "registra", "altro", "--aim", self.file("a.md", "aim\n"), "--titolo", "Altro")
+        riga = next(iter(self.finto.righe))
+        for riferimento, atteso in ((riga, "non e' l'id"), ("https://app.notion.com/p/" + "f" * 32, "condivisa")):
+            with self.subTest(riferimento):
+                codice, _, err = self.flow("lavoro", "apri", "pannello", "--vibe", riferimento)
+                self.assertEqual(codice, 3)
+                self.assertIn(atteso, err)
+        self.assertEqual(len(self.finto.righe), 1)
+
+    def test_da_un_vibe_nasce_un_lavoro_solo_e_un_id_non_cambia_vibe(self):
+        uno, due = self.finto.vibe_nuovo("Uno"), self.finto.vibe_nuovo("Due")
+        self.ok("lavoro", "apri", "pannello", "--vibe", uno)
+        codice, _, err = self.flow("lavoro", "apri", "secondo", "--vibe", uno)
+        self.assertEqual(codice, 4)
+        self.assertIn("pannello", err)
+        codice, _, err = self.flow("lavoro", "apri", "pannello", "--vibe", due)
+        self.assertEqual(codice, 4)
+        self.assertEqual(len(self.finto.righe), 1)
+        self.assertEqual(self.finto.campo("pannello", "Vibe"), uno)
 
     def test_a_vuoto_non_scrive(self):
-        out = self.ok("vibe", "apri", "pannello", "--titolo", "Pannello", "--a-vuoto")
+        out = self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--a-vuoto")
         self.assertIn("a vuoto", out)
         self.assertEqual(self.finto.scritture, [])
 
     def test_id_non_valido_esce_due_senza_chiamare_notion(self):
-        codice, _, err = self.flow("vibe", "apri", "Pannello PR", "--titolo", "x")
+        codice, _, err = self.flow("lavoro", "apri", "Pannello PR", "--vibe", "x")
         self.assertEqual(codice, 2)
         self.assertIn("minuscole", err)
         self.assertEqual(self.finto.chiamate, [])
 
-    def test_registra_carica_i_due_documenti_e_leggi_li_restituisce(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        v, r = self.file("v.md", "# Vibe\n\nDistillato.\n"), self.file("r.md", "# Reference\n\nEsteso.\n")
-        self.ok("vibe", "registra", "pannello", "--vibe", v, "--reference", r)
-        self.assertEqual(self.finto.documento("vibe.md"), "# Vibe\n\nDistillato.\n")
-        self.assertEqual(self.ok("vibe", "leggi", "pannello", "--documento", "reference"), "# Reference\n\nEsteso.\n")
+    def test_id_o_repository_con_a_capo_finale_escono_due_senza_scrivere(self):
+        codice, _, _ = self.flow("lavoro", "apri", "pannello\n", "--vibe", "x")
+        self.assertEqual(codice, 2)
+        self.assertEqual(self.finto.chiamate, [])
+        self.fino_ad_aim()
+        codice, _, _ = self.flow("aim", "issue", "pannello", "--repo", REPO + "\n", "--onda", "1", "--titolo", "t", "--intento", self.file("i.md", "x"))
+        self.assertEqual(codice, 2)
+        self.assertEqual(self.gh.comandi, [])
+
+    def test_senza_agente_dichiarato_la_colonna_resta_vuota(self):
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), CLAUDECODE="1", CLAUDE_CONFIG_DIR="/x", CODEX_HOME="/y", PI_CODING_AGENT_DIR="/z")
+        self.assertEqual(self.finto.campo("pannello", "Agente"), "")
+
+    def test_senza_registro_configurato_esce_tre_e_dice_la_voce(self):
+        servizi = {"notion": self.finto.cliente(registro=""), "github": GitHub(self.gh)}
+        for argv in (["lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo()], ["vibe", "pronti"]):
+            with self.subTest(argv=argv):
+                codice, _, err = lancia(argv, {}, servizi=servizi)
+                self.assertEqual(codice, 3)
+                self.assertIn("notion.registro", err)
+        self.assertEqual(self.finto.scritture, [])
+
+    def test_il_registro_scritto_senza_trattini_vale_lo_stesso(self):
+        servizi = {"notion": self.finto.cliente(registro=REGISTRO.replace("-", "").upper()), "github": GitHub(self.gh)}
+        codice, out, err = lancia(["lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo()], {}, servizi=servizi)
+        self.assertEqual(codice, 0, err or out)
+
+
+class Vibe(Base):
+    def test_i_comandi_che_scrivevano_il_vibe_non_esistono_piu(self):
+        for gesto in ("apri", "registra"):
+            codice, _, err = self.flow("vibe", gesto, "pannello")
+            self.assertEqual(codice, 2)
+            self.assertIn("pronti", err)
+        self.assertEqual(self.finto.chiamate, [])
+
+    def test_leggi_stampa_il_vibe_del_lavoro_dal_registro(self):
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo("Pannello", testo="Che cosa serve.\n"))
+        self.assertEqual(self.ok("vibe", "leggi", "pannello"), "# Pannello\n\nChe cosa serve.\n")
         dati = json.loads(self.ok("vibe", "leggi", "pannello", "--json"))
-        self.assertEqual(dati["documento"], "vibe.md")
+        self.assertEqual((dati["titolo"], dati["markdown"]), ("Pannello", "Che cosa serve.\n"))
+        self.assertEqual([c for c in self.finto.scritture if "/markdown" in c[1]], [])
 
-    def test_registra_uguale_non_scrive_e_diverso_sostituisce(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        v = self.file("v.md", "uno\n")
-        self.ok("vibe", "registra", "pannello", "--vibe", v)
+    def test_leggi_su_un_lavoro_senza_vibe_o_assente(self):
+        self.ok("aim", "registra", "diretto", "--aim", self.file("a.md", "aim\n"), "--titolo", "Diretto")
+        codice, _, err = self.flow("vibe", "leggi", "diretto")
+        self.assertEqual(codice, 3)
+        self.assertIn("non nasce da un vibe", err)
+        codice, _, err = self.flow("vibe", "leggi", "manca")
+        self.assertEqual(codice, 3)
+        self.assertIn("flow lavoro apri manca", err)
+
+    def test_pronti_elenca_i_conclusi_senza_lavoro_e_dice_n_di_m(self):
+        self.assertIn("Nessun vibe", self.ok("vibe", "pronti"))
+        preso = self.finto.vibe_nuovo("Gia' preso")
+        for titolo in ("Carta", "Alba", "Bosco"):
+            self.finto.vibe_nuovo(titolo)
+        self.finto.vibe_nuovo("Solo idee", grado="Idee raccolte")
+        self.finto.vibe_nuovo("Buttato", stato="Scartata")
+        self.ok("lavoro", "apri", "pannello", "--vibe", preso)
+        dati = json.loads(self.ok("vibe", "pronti", "--json"))
+        self.assertEqual((dati["totale"], [v["titolo"] for v in dati["vibe"]]), (3, ["Alba", "Bosco", "Carta"]))
+        out = self.ok("vibe", "pronti", "--limit", "2")
+        self.assertIn("2 di 3", out)
+        self.assertIn("Altri 1", out)
+        self.assertNotIn("Carta", out)
+        self.assertIn("Carta", self.ok("vibe", "pronti", "--full"))
+        self.assertEqual(self.flow("vibe", "pronti", "--limit", "0")[0], 2)
+
+
+class Attesa(Base):
+    """L'attesa porta la data in cui e' cominciata (issue 17)."""
+
+    def setUp(self):
+        super().setUp()
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo())
+
+    def test_metti_scrive_chi_e_da_quando_e_togli_svuota(self):
+        from flow.fasi import oggi
+
+        self.ok("attesa", "metti", "pannello", "--chi", "Mattia")
+        self.assertEqual((self.finto.campo("pannello", "Attesa"), self.finto.campo("pannello", "Attesa dal")), ("Mattia", oggi()))
+        self.assertIn(f"attesa: Mattia dal {oggi()}", self.ok("stato"))
+        self.ok("attesa", "togli", "pannello")
+        self.assertEqual((self.finto.campo("pannello", "Attesa"), self.finto.campo("pannello", "Attesa dal")), ("nessuna", ""))
+
+    def test_rilanciare_non_sposta_la_data_e_cambiare_attesa_la_rinnova(self):
+        self.ok("attesa", "metti", "pannello", "--chi", "Mattia")
+        for props in self.finto.righe.values():
+            props["Attesa dal"] = {"date": {"start": "2026-12-20"}}
         scritture = len(self.finto.scritture)
-        self.assertIn("nulla e' cambiato", self.ok("vibe", "registra", "pannello", "--vibe", v))
+        self.assertIn("nulla e' cambiato", self.ok("attesa", "metti", "pannello", "--chi", "Mattia"))
         self.assertEqual(len(self.finto.scritture), scritture)
-        self.ok("vibe", "registra", "pannello", "--vibe", self.file("v.md", "due\n"))
-        self.assertEqual(self.finto.documento("vibe.md"), "due\n")
-        self.assertEqual(sum(1 for _, t in self.finto.figlie["p1"] if t == "vibe.md"), 1)
+        self.assertEqual(self.finto.campo("pannello", "Attesa dal"), "2026-12-20")
+        self.ok("attesa", "metti", "pannello", "--chi", "quota")
+        self.assertNotEqual(self.finto.campo("pannello", "Attesa dal"), "2026-12-20")
 
-    def test_registra_su_lavoro_assente_esce_tre_con_il_comando_che_rimedia(self):
-        codice, _, err = self.flow("vibe", "registra", "manca", "--vibe", self.file("v.md", "x"))
-        self.assertEqual(codice, 3)
-        self.assertIn("flow vibe apri manca", err)
+    def test_un_attesa_messa_a_mano_senza_data_la_prende_da_oggi(self):
+        for props in self.finto.righe.values():
+            props["Attesa"] = {"select": {"name": "Mattia"}}
+        self.ok("attesa", "metti", "pannello", "--chi", "Mattia")
+        self.assertRegex(self.finto.campo("pannello", "Attesa dal"), r"^\d{4}-\d\d-\d\d$")
 
-    def test_registra_senza_file_o_con_file_vuoto(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        self.assertEqual(self.flow("vibe", "registra", "pannello")[0], 2)
-        self.assertEqual(self.flow("vibe", "registra", "pannello", "--vibe", self.file("v.md", "  \n"))[0], 3)
-        self.assertEqual(self.flow("vibe", "registra", "pannello", "--vibe", "/nonesiste/v.md")[0], 3)
-        self.assertEqual(self.finto.documento("vibe.md"), None)
+    def test_togli_senza_attesa_e_a_vuoto_non_scrivono(self):
+        scritture = len(self.finto.scritture)
+        self.assertIn("nulla e' cambiato", self.ok("attesa", "togli", "pannello"))
+        self.assertIn("a vuoto", self.ok("attesa", "metti", "pannello", "--chi", "Mattia", "--a-vuoto"))
+        self.assertEqual(len(self.finto.scritture), scritture)
 
-    def test_leggi_documento_assente(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        codice, _, err = self.flow("vibe", "leggi", "pannello")
-        self.assertEqual(codice, 3)
-        self.assertIn("vibe registra", err)
+    def test_valori_non_validi_e_lavoro_assente(self):
+        for chi in ("nessuna", "tutti"):
+            self.assertEqual(self.flow("attesa", "metti", "pannello", "--chi", chi)[0], 2)
+        self.assertEqual(self.flow("attesa", "metti", "manca", "--chi", "Mattia")[0], 3)
 
 
 class FaseSconosciuta(Base):
     def test_registra_su_fase_sconosciuta_esce_tre_senza_scrivere(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Pannello")
         for pid in self.finto.righe:
             self.finto.righe[pid]["Fase"] = {"select": {"name": "sospeso"}}
         scritture = len(self.finto.scritture)
-        prove = [
-            ("vibe", "registra", "pannello", "--vibe", self.file("v.md", "x\n")),
-            ("aim", "registra", "pannello", "--aim", self.file("a.md", "y\n")),
-        ]
-        for argv in prove:
-            codice, out, err = self.flow(*argv, "--json")
-            self.assertEqual(codice, 3, err or out)
-            self.assertIn("sospeso", err + out)
+        codice, out, err = self.flow("aim", "registra", "pannello", "--aim", self.file("a.md", "y\n"), "--json")
+        self.assertEqual(codice, 3, err or out)
+        self.assertIn("sospeso", err + out)
         self.assertEqual(len(self.finto.scritture), scritture)
-        self.assertEqual(self.finto.documento("vibe.md"), None)
         self.assertEqual(self.finto.documento("aim.md"), None)
 
 
@@ -149,8 +249,11 @@ class Aim(Base):
     def test_registra_porta_in_fase_aim_e_non_torna_indietro(self):
         self.fino_ad_aim()
         self.assertEqual(self.finto.campo("pannello", "Fase"), "aim")
-        self.ok("vibe", "registra", "pannello", "--vibe", self.file("v.md", "tardi\n"))
-        self.assertEqual(self.finto.campo("pannello", "Fase"), "aim")
+        for props in self.finto.righe.values():
+            props["Fase"] = {"select": {"name": "implement"}}
+        self.ok("aim", "registra", "pannello", "--aim", self.file("aim.md", "# Aim\n\nRivisto tardi.\n"))
+        self.assertEqual(self.finto.campo("pannello", "Fase"), "implement")
+        self.assertEqual(self.finto.documento("aim.md"), "# Aim\n\nRivisto tardi.\n")
 
     def test_un_lavoro_puo_cominciare_da_aim_solo_con_il_titolo(self):
         a = self.file("aim.md", "# Aim\n")
@@ -209,10 +312,10 @@ class Aim(Base):
         self.assertEqual(self.finto.campo("pannello", "Issue").splitlines(), [f"https://github.com/{REPO}/issues/{n}" for n in (1, 2)])
 
     def test_un_documento_nuovo_conserva_il_primo_titolo(self):
-        self.ok("vibe", "apri", "titolato", "--titolo", "Con titolo")
+        self.ok("lavoro", "apri", "titolato", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Con titolo")
         testo = "# Il titolo\n\nIl corpo.\n"
-        self.ok("vibe", "registra", "titolato", "--vibe", self.file("v.md", testo))
-        self.assertEqual(self.finto.documento("vibe.md"), testo)
+        self.ok("aim", "registra", "titolato", "--aim", self.file("a.md", testo))
+        self.assertEqual(self.finto.documento("aim.md"), testo)
 
     def test_issue_riprende_dopo_un_arresto_a_meta(self):
         """La issue e' stata aperta ma la riga non e' stata legata: rilanciare lega senza riaprire."""
@@ -231,7 +334,7 @@ class Aim(Base):
         self.assertEqual(self.finto.campo("pannello", "Issue"), f"https://github.com/{REPO}/issues/1")
 
     def test_issue_senza_aim_o_con_ingressi_sbagliati_non_scrive(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Pannello")
         intento = self.file("i.md", "## Richiesta\n")
         base = ["aim", "issue", "pannello", "--titolo", "Onda", "--intento", intento]
         codice, _, err = self.flow(*base, "--repo", REPO, "--onda", "1")
@@ -271,13 +374,15 @@ class Stato(Base):
 
     def test_elenco_dice_n_di_m_e_rispetta_limite_e_fase(self):
         for i in range(5):
-            self.ok("vibe", "apri", f"lavoro-{i}", "--titolo", f"Lavoro {i}")
-        self.ok("aim", "registra", "lavoro-3", "--aim", self.file("a.md", "aim"))
+            self.ok("lavoro", "apri", f"lavoro-{i}", "--vibe", self.finto.vibe_nuovo(), "--titolo", f"Lavoro {i}")
+        for props in self.finto.righe.values():
+            if props["Id"]["rich_text"][0]["plain_text"] == "lavoro-3":
+                props["Fase"] = {"select": {"name": "implement"}}
         out = self.ok("stato", "--limit", "2")
         self.assertIn("2 di 5 lavori", out)
         self.assertIn("Altri 3", out)
         self.assertIn("5 di 5", self.ok("stato", "--full"))
-        dati = json.loads(self.ok("stato", "--fase", "aim", "--json"))
+        dati = json.loads(self.ok("stato", "--fase", "implement", "--json"))
         self.assertEqual((dati["totale"], dati["lavori"][0]["id"]), (1, "lavoro-3"))
         self.assertEqual(self.flow("stato", "--limit", "0")[0], 2)
 
@@ -302,7 +407,25 @@ class Tabella(Base):
         self.ok("notion", "prepara")
         self.assertIn("nulla e' cambiato", self.ok("notion", "prepara"))
         self.assertEqual(len(self.finto.tabelle), 1)
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Pannello")
+
+    def test_prepara_aggiunge_le_colonne_che_mancano_e_lascia_le_altre(self):
+        """Una tabella nata prima dell'onda 6 non ha «Attesa dal» e «Vibe» (issue 17)."""
+        self.finto.colonne["ds0"] = {"Nome", "Id", "Fase", "Attesa", "Cambiato", "Aperto", "Una colonna di Mattia"}
+        self.ok("aim", "registra", "pannello", "--aim", self.file("a.md", "aim\n"), "--titolo", "Pannello")
+        codice, _, err = self.flow("attesa", "metti", "pannello", "--chi", "Mattia")
+        self.assertEqual(codice, 3)
+        self.assertIn("flow notion prepara", err)
+        self.assertIn("a vuoto", self.ok("notion", "prepara", "--a-vuoto"))
+        self.assertNotIn("Vibe", self.finto.colonne["ds0"])
+        out = self.ok("notion", "prepara")
+        self.assertIn("Attesa dal", out)
+        self.assertIn("Vibe", out)
+        self.assertNotIn("Nome", out.split("colonne aggiunte")[1])
+        self.assertIn("Una colonna di Mattia", self.finto.colonne["ds0"])
+        self.assertIn("nulla e' cambiato", self.ok("notion", "prepara"))
+        self.ok("attesa", "metti", "pannello", "--chi", "Mattia")
+        self.assertEqual(self.finto.campo("pannello", "Attesa"), "Mattia")
 
 
 class ErroriDiNotion(Base):
@@ -323,16 +446,16 @@ class ErroriDiNotion(Base):
         self.assertNotIn("token-finto", out + err)
 
     def test_due_righe_con_lo_stesso_id_fermano_il_comando(self):
-        self.ok("vibe", "apri", "pannello", "--titolo", "Pannello")
-        self.finto.righe["doppia"] = dict(self.finto.righe["p1"])
-        codice, _, err = self.flow("vibe", "registra", "pannello", "--vibe", self.file("v.md", "x"))
+        self.ok("lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo(), "--titolo", "Pannello")
+        self.finto.righe["doppia"] = dict(next(iter(self.finto.righe.values())))
+        codice, _, err = self.flow("aim", "registra", "pannello", "--aim", self.file("a.md", "x"))
         self.assertEqual(codice, 3)
         self.assertIn("2 righe", err)
 
 
 class SenzaServizi(unittest.TestCase):
     def test_senza_token_i_comandi_di_notion_escono_tre(self):
-        for argv in (["stato"], ["vibe", "apri", "x", "--titolo", "y"], ["notion", "prepara"]):
+        for argv in (["stato"], ["lavoro", "apri", "x", "--vibe", "https://app.notion.com/p/" + "0" * 32], ["notion", "prepara"]):
             with self.subTest(argv=argv):
                 codice, _, err = lancia(argv)
                 self.assertEqual(codice, 3)

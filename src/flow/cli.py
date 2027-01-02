@@ -12,7 +12,7 @@ from datetime import datetime
 from flow import __version__, artefatto, config, diagnostica, fasi, gate, implement, segreti, worktree
 from flow.errori import DA_SISTEMARE, OK, PRECONDIZIONE, USO, ErroreFlow
 from flow.github import GitHub
-from flow.notion import AGENTI, FASI as FASI_DEL_LAVORO, Notion
+from flow.notion import AGENTI, ATTESE, FASI as FASI_DEL_LAVORO, Notion
 from flow.uscita import stampa, stampa_errore
 
 REPOSITORY = "https://github.com/p1-10841/flow"
@@ -20,12 +20,12 @@ REPOSITORY = "https://github.com/p1-10841/flow"
 DESCRIZIONE = """\
 flow: il metodo di lavoro in quattro fasi, da un comando solo.
 
-  vibe        brainstorming con Mattia; lascia vibe.md e reference.md in Notion
+  vibe        brainstorming con Mattia: sta nel registro dei vibe, flow lo legge soltanto
   aim         struttura il lavoro; lascia aim.md in Notion e apre la issue-intento
   implement   presa in carico di una issue: ramo da develop, worktree, pulizia
   no-mistake  revisione con il gate, fino alla richiesta di unione
 
-Un lavoro e' una riga della tabella «Lavori» di Notion. Dentro un repository
+Un lavoro e' una riga della tabella «Lavori» di Notion e nasce da un vibe concluso. Dentro un repository
 lo stato sta in GitHub: issue, rami, richieste di unione, commenti.
 Ogni passaggio di fase e' un comando solo, che si puo' rilanciare.
 """
@@ -34,13 +34,15 @@ ESEMPI = """\
 esempi:
   flow doctor                                   che cosa manca nell'ambiente
   flow stato                                    i lavori, per fase
-  flow vibe apri pannello-pr --titolo "Pannello delle PR"
-  flow vibe registra pannello-pr --vibe vibe.md --reference reference.md
+  flow vibe pronti                              i vibe conclusi da cui non e' ancora nato un lavoro
+  flow lavoro apri pannello-pr --vibe https://app.notion.com/p/<pagina del vibe>
+  flow vibe leggi pannello-pr                   il vibe da cui nasce il lavoro
   flow aim registra pannello-pr --aim aim.md
   flow aim issue pannello-pr --repo p1-10841/brudr --onda 1 --titolo "Onda 1" --intento intento.md
   flow implement prendi p1-10841/brudr#12 --sessione M244
   flow no-mistake lancia                        dal worktree: intento dalla issue, poi il gate
   flow implement chiudi p1-10841/brudr#12
+  flow attesa metti pannello-pr --chi Mattia    il lavoro aspetta una scelta, da oggi
   flow doctor --repo p1-10841/brudr     anche i rami e le issue rimasti a meta'
   flow artefatto quadro --out quadro.html       i lavori per fase, come pagina HTML
 
@@ -158,35 +160,59 @@ def _fasi_notion(sub, comune, forma) -> None:
         "vibe",
         parents=[comune],
         formatter_class=forma,
-        help="brainstorming: riga del lavoro, vibe.md e reference.md",
-        description="Fase vibe. Il lavoro nasce come riga della tabella «Lavori»; vibe.md (il distillato) e\nreference.md (la versione estesa) sono pagine figlie della riga.\nTocca: Notion.",
-        epilog='esempi:\n  flow vibe apri pannello-pr --titolo "Pannello delle PR"\n  flow vibe registra pannello-pr --vibe vibe.md --reference reference.md\n  flow vibe leggi pannello-pr --documento reference',
+        help="i vibe del registro: quelli pronti, e il vibe di un lavoro",
+        description="Fase vibe. Il vibe lo scrive un altro strumento, nel registro dei vibe di Notion: flow non lo crea\ne non lo modifica. Un vibe e' concluso quando il suo campo Grado e' «Vibe concluso».\nIl registro si indica con notion.registro (flow config mostra).\nTocca: nulla (sola lettura di Notion).",
+        epilog="esempi:\n  flow vibe pronti\n  flow vibe pronti --json\n  flow vibe leggi pannello-pr",
     )
     vs = v.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
-    g = vs.add_parser("apri", parents=[comune, scrive, chi], help="crea la riga del lavoro in fase vibe")
+    g = vs.add_parser("pronti", parents=[comune], help="i vibe conclusi da cui non e' ancora nato un lavoro (20 al piu', «N di M»)")
+    g.add_argument("--limit", type=int, default=fasi.LIMITE_ELENCO, metavar="N", help=f"quanti mostrarne (predefinito {fasi.LIMITE_ELENCO})")
+    g.add_argument("--full", action="store_true", help="tutti")
+    g = vs.add_parser("leggi", parents=[comune], help="stampa in Markdown il vibe da cui nasce un lavoro")
+    g.add_argument("id_lavoro", metavar="<id>")
+
+    la = sub.add_parser(
+        "lavoro",
+        parents=[comune],
+        formatter_class=forma,
+        help="fa nascere un lavoro da un vibe concluso",
+        description="Crea la riga del lavoro nella tabella «Lavori», in fase aim, e ci scrive il collegamento al vibe.\nRifiuta un vibe non concluso o scartato, e un vibe da cui e' gia' nato un lavoro.\nTocca: Notion (la tabella «Lavori»; il vibe si legge soltanto).",
+        epilog="esempi:\n  flow lavoro apri pannello-pr --vibe https://app.notion.com/p/<pagina del vibe> --a-vuoto\n  flow lavoro apri pannello-pr --vibe <id della pagina> --titolo \"Pannello delle PR\" --sessione M244",
+    )
+    las = la.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
+    g = las.add_parser("apri", parents=[comune, scrive, chi], help="riga del lavoro in fase aim, collegata al vibe")
     g.add_argument("id_lavoro", metavar="<id>", help="id corto: minuscole, cifre, trattini")
-    g.add_argument("--titolo", required=True, help="titolo leggibile del lavoro")
-    g = vs.add_parser("registra", parents=[comune, scrive], help="carica o sostituisce vibe.md e reference.md")
+    g.add_argument("--vibe", required=True, metavar="PAGINA", help="indirizzo o id della pagina del vibe concluso (flow vibe pronti)")
+    g.add_argument("--titolo", help="titolo del lavoro (predefinito: il titolo del vibe)")
+
+    at = sub.add_parser(
+        "attesa",
+        parents=[comune],
+        formatter_class=forma,
+        help="dice chi o che cosa un lavoro aspetta, e da quando",
+        description="Mette o toglie l'attesa di un lavoro. Quando l'attesa comincia o cambia, il campo «Attesa dal»\nprende la data di oggi; quando finisce, si svuota. Il quadro mostra in alto i lavori che aspettano Mattia.\nTocca: Notion (la riga del lavoro).",
+        epilog='esempi:\n  flow attesa metti pannello-pr --chi Mattia\n  flow attesa metti pannello-pr --chi "altro lavoro" --a-vuoto\n  flow attesa togli pannello-pr',
+    )
+    ats = at.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
+    g = ats.add_parser("metti", parents=[comune, scrive], help="il lavoro aspetta, da oggi")
     g.add_argument("id_lavoro", metavar="<id>")
-    g.add_argument("--vibe", metavar="FILE", help="file Markdown del distillato")
-    g.add_argument("--reference", metavar="FILE", help="file Markdown della versione estesa")
-    g = vs.add_parser("leggi", parents=[comune], help="stampa un documento in Markdown")
+    g.add_argument("--chi", required=True, choices=[a for a in ATTESE if a != "nessuna"], help="chi o che cosa il lavoro aspetta")
+    g = ats.add_parser("togli", parents=[comune, scrive], help="il lavoro non aspetta piu'")
     g.add_argument("id_lavoro", metavar="<id>")
-    g.add_argument("--documento", choices=("vibe", "reference"), default="vibe", help="quale documento (predefinito: vibe)")
 
     a = sub.add_parser(
         "aim",
         parents=[comune],
         formatter_class=forma,
         help="struttura del lavoro: aim.md e issue-intento",
-        description="Fase aim. aim.md e' una pagina figlia della riga del lavoro. Ogni onda che tocca un\nrepository GitHub diventa una issue: il testo della issue e' l'intento per il gate.\nTocca: Notion, GitHub.",
+        description="Fase aim. Il lavoro nasce da un vibe concluso (flow lavoro apri). aim.md e' una pagina figlia della riga del lavoro. Ogni onda che tocca un\nrepository GitHub diventa una issue: il testo della issue e' l'intento per il gate.\nTocca: Notion, GitHub.",
         epilog='esempi:\n  flow aim registra pannello-pr --aim aim.md\n  flow aim issue pannello-pr --repo p1-10841/brudr --onda 1 --titolo "Onda 1: ossatura" --intento intento.md\n  flow aim leggi pannello-pr',
     )
     as_ = a.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
     g = as_.add_parser("registra", parents=[comune, scrive, chi], help="carica aim.md e porta il lavoro in fase aim")
     g.add_argument("id_lavoro", metavar="<id>")
     g.add_argument("--aim", required=True, metavar="FILE", help="file Markdown di aim")
-    g.add_argument("--titolo", help="solo se il lavoro comincia da aim, senza vibe")
+    g.add_argument("--titolo", help="solo se il lavoro comincia da aim, senza un vibe: crea la riga")
     g = as_.add_parser("issue", parents=[comune, scrive], help="apre la issue-intento di un'onda e la lega al lavoro")
     g.add_argument("id_lavoro", metavar="<id>")
     g.add_argument("--repo", required=True, metavar="OWNER/NOME")
@@ -246,11 +272,11 @@ def _fasi_notion(sub, comune, forma) -> None:
         parents=[comune],
         formatter_class=forma,
         help="prepara la tabella «Lavori»",
-        description="Crea la tabella «Lavori» sotto la pagina madre, se manca. Si lancia una volta.\nTocca: Notion.",
+        description="Crea la tabella «Lavori» sotto la pagina madre, se manca. A una tabella che c'e' gia' aggiunge le colonne\nche mancano, senza toccare le altre. Si rilancia dopo un aggiornamento di flow che aggiunge colonne.\nTocca: Notion.",
         epilog="esempi:\n  flow notion prepara --a-vuoto\n  flow notion prepara",
     )
     ns = n.add_subparsers(dest="gesto", metavar="<gesto>", parser_class=_Parser)
-    ns.add_parser("prepara", parents=[comune, scrive], help="crea la tabella se manca")
+    ns.add_parser("prepara", parents=[comune, scrive], help="crea la tabella se manca, aggiunge le colonne che mancano")
 
 
 def _chi(args, ambiente) -> dict:
@@ -272,7 +298,7 @@ def _notion(servizi: dict) -> Notion:
         raise ErroreFlow(f"manca il token di Notion: {causa}", rimedio, PRECONDIZIONE)
     if not cfg["notion.pagina_madre"]:
         raise ErroreFlow("notion.pagina_madre e' vuota", "scrivi l'id della pagina «Lavori» in config.toml: docs/notion-token.md", PRECONDIZIONE)
-    return Notion(token, cfg["notion.pagina_madre"], cfg["notion.tabella"])
+    return Notion(token, cfg["notion.pagina_madre"], cfg["notion.tabella"], registro=cfg["notion.registro"])
 
 
 def _gesto(args, validi: tuple) -> str:
@@ -285,13 +311,22 @@ def _notion_e_github(args, come_json: bool, servizi: dict) -> int:
     a_vuoto = getattr(args, "a_vuoto", False)
     github = servizi.get("github") or GitHub()
     if args.comando == "vibe":
-        gesto = _gesto(args, ("apri", "registra", "leggi"))
-        if gesto == "apri":
-            dati, testo = fasi.vibe_apri(_notion(servizi), args.id_lavoro, args.titolo, _chi(args, os.environ), a_vuoto)
-        elif gesto == "registra":
-            dati, testo = fasi.vibe_registra(_notion(servizi), args.id_lavoro, args.vibe, args.reference, a_vuoto)
+        gesto = _gesto(args, ("pronti", "leggi"))
+        if gesto == "pronti":
+            if args.limit < 1:
+                raise _Uso("--limit vuole un numero da 1 in su", "flow vibe pronti")
+            dati, testo = fasi.vibe_pronti(_notion(servizi), None if args.full else args.limit)
         else:
-            dati, testo = fasi.leggi(_notion(servizi), args.id_lavoro, f"{args.documento}.md")
+            dati, testo = fasi.vibe_leggi(_notion(servizi), args.id_lavoro)
+    elif args.comando == "lavoro":
+        _gesto(args, ("apri",))
+        dati, testo = fasi.lavoro_apri(_notion(servizi), args.id_lavoro, args.vibe, args.titolo, _chi(args, os.environ), a_vuoto)
+    elif args.comando == "attesa":
+        gesto = _gesto(args, ("metti", "togli"))
+        if gesto == "metti":
+            dati, testo = fasi.attesa_metti(_notion(servizi), args.id_lavoro, args.chi, a_vuoto)
+        else:
+            dati, testo = fasi.attesa_togli(_notion(servizi), args.id_lavoro, a_vuoto)
     elif args.comando == "aim":
         gesto = _gesto(args, ("registra", "issue", "leggi"))
         if gesto == "registra":
@@ -441,7 +476,7 @@ def main(argv: list[str] | None = None, servizi: dict | None = None) -> int:
             return _implement(args, come_json, servizi or {})
         if args.comando == "artefatto":
             return _artefatto(args, come_json, servizi or {})
-        if args.comando in ("vibe", "aim", "stato", "notion"):
+        if args.comando in ("vibe", "lavoro", "attesa", "aim", "stato", "notion"):
             return _notion_e_github(args, come_json, servizi or {})
         return _fase(args, come_json)
     except _Uso as e:

@@ -4,13 +4,14 @@ Le skill vive stanno in agents-kit e non sono state toccate. Qui c'è solo che c
 
 ## vibe
 
-| Oggi | Con flow |
+Dal 1 gennaio 2027 il vibe non passa da `flow`: lo scrive lo strumento del registro dei vibe, su Notion.
+La skill `vibe` non chiama `flow`. Quando il vibe è concluso:
+
+| Passo | Comando |
 |---|---|
-| `atelier-ai put <id> --tipo brainstorming --titolo …` | `flow vibe apri <id> --titolo …` |
-| `vibe.md` è il registro dei giri; `report.md` è l'intent | `reference.md` è il registro dei giri; `vibe.md` è il distillato (decisione di Mattia, M212) |
-| I file restano in `~/vibes/brainstorming/<id>/` | L'agente li scrive in una cartella temporanea e li carica: `flow vibe registra <id> --vibe … --reference …` |
-| Ripresa: `atelier-ai show <id>` | Ripresa: `flow vibe leggi <id> --documento reference` |
-| A fine giro: `atelier-ai put <id>` | A fine giro: `flow vibe registra`, che non scrive se nulla è cambiato |
+| Vedere i vibe conclusi senza lavoro | `flow vibe pronti` |
+| Far nascere il lavoro | `flow lavoro apri <id> --vibe <indirizzo del vibe>` |
+| Rileggere il vibe mentre si scrive l'aim | `flow vibe leggi <id>` |
 
 ## aim
 

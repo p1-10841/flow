@@ -79,7 +79,7 @@ def controlli_ambiente(cfg: Configurazione, trova=shutil.which, esegue=_esegue, 
         esiti.append(Controllo("token di Notion", "ok", "presente" + (" (dal file dei segreti)" if cfg.token_notion_fonte == "segreti" else "")))
     else:
         causa, rimedio = cfg.token_mancante()
-        esiti.append(Controllo("token di Notion", "manca", f"{causa}: vibe e aim non possono registrare", rimedio))
+        esiti.append(Controllo("token di Notion", "manca", f"{causa}: i comandi che leggono o scrivono Notion non partono", rimedio))
 
     if cfg["notion.pagina_madre"]:
         esiti.append(Controllo("pagina madre di Notion", "ok", f"configurata (fonte: {cfg.valori['notion.pagina_madre'].fonte})"))
@@ -104,8 +104,8 @@ def controlli_notion(notion, oggi: datetime.date | None = None) -> list[Controll
         if l.fase in ("chiuso", "scartato", "unito", ""):
             continue
         documenti = notion.documenti(l.pagina)
-        # Un vibe appena aperto non ha ancora documenti: non e' un errore.
-        attesi = [] if l.fase == "vibe" else ["aim.md"]
+        # Un lavoro appena nato da un vibe concluso e' in aim senza aim.md: non e' un errore.
+        attesi = [] if l.fase == "vibe" or (l.fase == "aim" and l.vibe) else ["aim.md"]
         for titolo in attesi:
             if titolo not in documenti:
                 esiti.append(Controllo(f"lavoro {l.id}", "a-meta", f"fase {l.fase} senza {titolo}", f"flow aim registra {l.id} --aim FILE"))

@@ -46,8 +46,16 @@ Ogni voce porta una sigla:
 
 ### Vibe
 
-- **[M]** Due documenti: `vibe.md` e `reference.md`.
-- **[P]** Sono due pagine figlie della riga del lavoro, con questi titoli. L'agente le scrive in locale mentre conduce, poi `flow vibe registra` le carica. La copia locale si può cancellare: la CLI le riscarica con `flow vibe leggi`.
+- **[M]** Dal 1 gennaio 2027 il vibe non lo scrive `flow`: sta in un registro unico di note e vibe su Notion, tenuto da un altro strumento. `flow` parte da un vibe concluso e ne tiene il collegamento.
+- **[P]** Il registro è una sorgente dati di Notion, indicata da `notion.registro`. `flow` la legge soltanto. Un vibe è concluso quando il campo «Grado» è «Vibe concluso»; con «Stato» uguale a «Scartata» si rifiuta.
+- **[P]** `flow lavoro apri <id> --vibe <pagina>` crea la riga del lavoro in fase `aim` e scrive l'indirizzo del vibe nel campo «Vibe». Da un vibe nasce un lavoro solo.
+- **[P]** Fino alla 0.6.0 il vibe era due pagine figlie della riga (`vibe.md`, `reference.md`), scritte da `flow vibe apri` e `flow vibe registra`: quei comandi non ci sono più. Le righe nate così restano valide.
+
+### Attesa
+
+- **[M]** Ogni attesa porta la data in cui è cominciata.
+- **[P]** `flow attesa metti <id> --chi …` scrive «Attesa» e mette in «Attesa dal» la data di oggi; rilanciato uguale non sposta la data. `flow attesa togli <id>` riporta «Attesa» a `nessuna` e svuota la data.
+- **[P]** Il quadro dice «da N giorni» da «Attesa dal». Una riga con l'attesa ma senza la data mostra l'ultimo cambio, senza dire da quanto.
 
 ### Aim
 
@@ -75,9 +83,10 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow doctor [--repo o/n]` | Diagnostica: ambiente, Notion e, con `--repo`, rami e issue rimasti a metà **[M]** | no, sola lettura |
 | `flow config mostra` | Configurazione risolta e da dove viene ogni valore **[P]** | no |
 | `flow stato [<lavoro>]` | Elenco dei lavori per fase, oppure un lavoro con issue, rami e richieste di unione **[P]** | no, sola lettura |
-| `flow vibe apri <id> --titolo …` | Crea la riga del lavoro in fase `vibe` **[P]** | Notion |
-| `flow vibe registra <id> --vibe f --reference f` | Carica o sostituisce le due pagine **[P]** | Notion |
-| `flow vibe leggi <id>`, `flow aim leggi <id>` | Stampa un documento in Markdown **[P]** | no, sola lettura |
+| `flow vibe pronti` | I vibe conclusi del registro da cui non è ancora nato un lavoro **[P]** | no, sola lettura |
+| `flow lavoro apri <id> --vibe <pagina>` | Crea la riga del lavoro in fase `aim`, collegata al vibe concluso **[M]** il che cosa, **[P]** la forma | Notion |
+| `flow vibe leggi <id>`, `flow aim leggi <id>` | Stampa in Markdown il vibe da cui nasce il lavoro, o `aim.md` **[P]** | no, sola lettura |
+| `flow attesa metti <id> --chi …`, `flow attesa togli <id>` | Attesa del lavoro, con la data d'inizio **[M]** la data, **[P]** il gesto | Notion |
 | `flow aim registra <id> --aim f` | Carica `aim.md` e porta il lavoro in fase `aim`. Con `--titolo` il lavoro può cominciare da qui, senza vibe **[P]** | Notion |
 | `flow aim issue <id> --repo o/n --onda N --titolo … --intento f` | Apre la issue-intento e la lega alla riga **[M]** il che cosa, **[P]** la forma | GitHub, Notion |
 | `flow implement prendi <o/n>#<N>` | Presa in carico: ramo da `develop`, worktree, commento sulla issue, fase `implement` **[P]** | GitHub, Notion, disco |
@@ -118,8 +127,8 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 
 | Passaggio | Comando | Ordine delle scritture |
 |---|---|---|
-| nulla → `vibe` | `vibe apri` | riga del lavoro |
-| `vibe` → `aim` | `aim registra` | pagina `aim.md`; fase |
+| vibe concluso → `aim` | `lavoro apri` | riga del lavoro, con il collegamento al vibe |
+| dentro `aim` | `aim registra` | pagina `aim.md`; fase |
 | `aim` → `implement` | `implement prendi` | ramo locale da `origin/develop` con il suo worktree (se il ramo esiste già, qui o su origin, si riprende quello, sempre con un worktree del gestore); commento «presa» sulla issue; campi Sessione e Agente; fase |
 | `implement` → `no-mistake` | `no-mistake lancia` | corsa del gate; fase |
 | `no-mistake` → `implement` | automatico, se la corsa chiede correzioni | fase |
@@ -148,9 +157,10 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 Lavori (pagina madre, condivisa con il collegamento)
 └── Lavori (tabella)
     └── <riga del lavoro>
-        ├── vibe.md       (pagina)
-        ├── reference.md  (pagina)
         └── aim.md        (pagina)
+
+Registro dei vibe (un'altra sorgente dati, solo letta)
+└── <vibe concluso>  ← campo «Vibe» della riga del lavoro
 ```
 
 ### Tabella «Lavori» [P]
@@ -161,14 +171,17 @@ Lavori (pagina madre, condivisa con il collegamento)
 | Id | testo | Id corto, unico: è la chiave che usa la CLI |
 | Fase | selezione | `vibe`, `aim`, `implement`, `no-mistake`, `unito`, `chiuso`, `scartato` |
 | Attesa | selezione | `nessuna`, `Mattia`, `quota`, `altro lavoro` |
+| Attesa dal | data | Giorno in cui l'attesa è cominciata; vuoto se non c'è attesa |
+| Vibe | indirizzo | Pagina del vibe concluso da cui nasce il lavoro; vuoto se comincia da `aim` |
 | Repository | testo | `owner/nome`, separati da virgola; vuoto se il lavoro non ha un remoto |
 | Issue | testo | Indirizzi delle issue-intento, una per riga |
 | PR | testo | Indirizzi delle richieste di unione |
 | Agente | selezione | `claude`, `codex`, `pi`, `antigravity` |
 | Sessione | testo | Sigla della sessione che ha il lavoro (per esempio `M244`) |
-| Aperto | data | Giorno di `vibe apri` |
+| Aperto | data | Giorno in cui è nata la riga |
 | Cambiato | data | Ultimo passaggio di fase |
 
+- **[P]** `flow notion prepara` aggiunge a una tabella che c'è già le colonne che mancano (`GET` e `PATCH /v1/data_sources/{id}`) e non nomina le altre, che restano come sono.
 - **[P]** Issue e PR sono testo e non relazioni: la fonte resta GitHub, in Notion c'è solo il rimando.
 - **[P]** Versione dell'API: `2026-03-11`, con Markdown `v2`. Chiamate usate: crea pagina, aggiorna proprietà, interroga la sorgente dati, leggi e scrivi Markdown.
 - Documentato (Context7 `/websites/developers_notion_guides`, 19 dicembre 2026): una pagina si crea con il suo Markdown in una chiamata (`POST /v1/pages`, campo `markdown`) e si sostituisce per intero con `PATCH /v1/pages/{id}/markdown`, tipo `replace_content`.
@@ -205,7 +218,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 |---|---|---|
 | Fase indietro | Riga in `vibe`, `aim`, `unito` o senza fase, con una presa attiva (commento «presa») | rilanciare `implement prendi` |
 | Issue orfana | Issue con etichetta `flow` senza riga di Notion che la cita | `flow aim issue` uguale, che la lega |
-| Riga senza documenti | Lavoro in `aim` o oltre senza `vibe.md` o `aim.md` | `vibe registra`, `aim registra` |
+| Riga senza documenti | Lavoro senza `aim.md`: in `implement` o oltre, oppure in `aim` se non nasce da un vibe | `aim registra` |
 | Unito non pulito | Richiesta di unione unita con issue aperta, ramo o worktree ancora presenti | `implement chiudi` |
 | Worktree abbandonato | Worktree senza ramo vivo o senza issue aperta | rilascio dal gestore |
 | Ramo senza issue | Ramo `<N>-…` la cui issue non esiste o è chiusa | `implement chiudi`, oppure a Mattia se manca la prova d'unione |

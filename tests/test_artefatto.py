@@ -79,6 +79,29 @@ class Pagina(unittest.TestCase):
         self.assertIn("ultimo cambio: oggi", palco)
         self.assertIn('href="https://github.com/o/r/pull/214">PR #214</a>', palco)
 
+    def test_con_la_data_d_inizio_la_carta_dice_da_quanto_aspetta(self):
+        """Con «Attesa dal» la frase dice da quanto; senza, resta l'ultimo cambio, che non e' l'inizio (issue 17)."""
+        casi = {"2026-12-20": "da oggi.", "2026-12-19": "da ieri.", "2026-12-16": "da 4 giorni."}
+        for inizio, atteso in casi.items():
+            with self.subTest(inizio):
+                _, html = artefatto.quadro([lavoro("a", "aim", "Mattia", cambiato="2026-12-20", attesa_dal=inizio)], ADESSO, self.vuota)
+                palco = html[html.index('class="palco"'):html.index('class="fasce"')]
+                self.assertIn(f"Aspetta una tua scelta {atteso}", palco)
+                self.assertNotIn("ultimo cambio", palco)
+        for inizio in ("2026-12-25", "ieri"):
+            with self.subTest(inizio):
+                _, html = artefatto.quadro([lavoro("a", "aim", "Mattia", attesa_dal=inizio)], ADESSO, self.vuota)
+                self.assertIn("Aspetta una tua scelta.", html)
+                self.assertIn("ultimo cambio: oggi", html)
+
+    def test_in_testa_va_chi_aspetta_da_piu_tempo_non_chi_e_cambiato_prima(self):
+        lavori = [
+            lavoro("toccato-ieri", "aim", "Mattia", cambiato="2026-12-19", attesa_dal="2026-12-10"),
+            lavoro("fermo", "aim", "Mattia", cambiato="2026-12-12", attesa_dal="2026-12-12"),
+        ]
+        dati, _ = artefatto.quadro(lavori, ADESSO, self.vuota)
+        self.assertEqual(dati["in_attesa"], ["toccato-ieri", "fermo"])
+
     def test_nelle_fasce_il_colore_dice_l_attesa(self):
         fasce = self.html[self.html.index('<div class="fasce"'):]
         self.assertIn('class="card tu sel" data-id="golem"', fasce)

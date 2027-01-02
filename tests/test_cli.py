@@ -19,7 +19,7 @@ class Aiuto(unittest.TestCase):
         self.assertIn("flow doctor", out)
 
     def test_h_di_ogni_sottocomando_esce_zero_e_dichiara_che_cosa_tocca(self):
-        for comando in ("doctor", "config", "vibe", "aim", "stato", "notion", "implement", "no-mistake", "artefatto"):
+        for comando in ("doctor", "config", "vibe", "lavoro", "attesa", "aim", "stato", "notion", "implement", "no-mistake", "artefatto"):
             with self.subTest(comando=comando):
                 codice, out, _ = lancia([comando, "-h"])
                 self.assertEqual(codice, 0)

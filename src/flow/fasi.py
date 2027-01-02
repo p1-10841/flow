@@ -9,8 +9,8 @@ import re
 from pathlib import Path
 
 from flow import github as gh
-from flow.errori import PRECONDIZIONE, USO, ErroreFlow
-from flow.notion import FASI
+from flow.errori import CONFLITTO, PRECONDIZIONE, USO, ErroreFlow
+from flow.notion import FASI, GRADO_CONCLUSO, STATO_SCARTATO, id_pagina
 
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LIMITE_ELENCO = 20
@@ -69,7 +69,7 @@ def leggi_file(percorso: str, che_cosa: str) -> str:
 def _esiste(notion, id_lavoro: str):
     lavoro = notion.trova(id_lavoro)
     if lavoro is None:
-        raise ErroreFlow(f"nella tabella «Lavori» non c'e' il lavoro «{id_lavoro}»", f'flow vibe apri {id_lavoro} --titolo "..."', PRECONDIZIONE)
+        raise ErroreFlow(f"nella tabella «Lavori» non c'e' il lavoro «{id_lavoro}»", f"flow lavoro apri {id_lavoro} --vibe <indirizzo del vibe concluso>; i vibe pronti: flow vibe pronti", PRECONDIZIONE)
     return lavoro
 
 
@@ -99,8 +99,8 @@ def _avanza(notion, passi: Passi, lavoro, fase: str, altri: dict | None = None):
     passi.scrive(descrizione, lambda: notion.aggiorna(lavoro.pagina, campi))
 
 
-def _nuovo(notion, passi: Passi, id_lavoro: str, titolo: str, fase: str, chi: dict):
-    campi = {"Nome": titolo, "Id": id_lavoro, "Fase": fase, "Attesa": "nessuna", "Aperto": oggi(), "Cambiato": oggi()}
+def _nuovo(notion, passi: Passi, id_lavoro: str, titolo: str, fase: str, chi: dict, altri: dict | None = None):
+    campi = {"Nome": titolo, "Id": id_lavoro, "Fase": fase, "Attesa": "nessuna", "Aperto": oggi(), "Cambiato": oggi(), **(altri or {})}
     if chi.get("agente"):
         campi["Agente"] = chi["agente"]
     if chi.get("sessione"):
@@ -112,36 +112,92 @@ def _esito(titolo: str, passi: Passi, **altro) -> tuple[dict, str]:
     return {"cambiato": passi.cambiato, "a_vuoto": passi.a_vuoto, "passi": passi.voci, **altro}, passi.come_testo(titolo)
 
 
-# --- vibe ----------------------------------------------------------------
+# --- lavoro e vibe -------------------------------------------------------
 
 
-def vibe_apri(notion, id_lavoro: str, titolo: str, chi: dict, a_vuoto: bool = False):
+def lavoro_apri(notion, id_lavoro: str, riferimento_vibe: str, titolo: str | None, chi: dict, a_vuoto: bool = False):
+    """Fa nascere un lavoro da un vibe concluso del registro. Il vibe si legge soltanto."""
     controlla_id(id_lavoro)
+    vibe = notion.vibe(riferimento_vibe)
+    if vibe.stato == STATO_SCARTATO:
+        raise ErroreFlow(f"il vibe «{vibe.titolo}» e' scartato", "scegli un vibe concluso: flow vibe pronti", PRECONDIZIONE)
+    if not vibe.concluso:
+        raise ErroreFlow(
+            f"il vibe «{vibe.titolo}» non e' concluso: Grado e' «{vibe.grado or 'vuoto'}», serve «{GRADO_CONCLUSO}»",
+            "il vibe si conclude nel registro, con lo strumento dei vibe; poi rilancia lo stesso comando",
+            PRECONDIZIONE,
+        )
     passi = Passi(a_vuoto)
     lavoro = notion.trova(id_lavoro)
     if lavoro is not None:
-        passi.gia(f"riga «{id_lavoro}»")
-    else:
-        lavoro = _nuovo(notion, passi, id_lavoro, titolo, "vibe", chi)
-    return _esito(f"vibe apri {id_lavoro}", passi, lavoro=lavoro.come_dati() if lavoro else None)
+        if id_pagina(lavoro.vibe) != vibe.pagina:
+            raise ErroreFlow(
+                f"il lavoro «{id_lavoro}» esiste gia' e {'nasce da un altro vibe' if lavoro.vibe else 'non nasce da un vibe'}",
+                f"scegli un altro id, oppure guarda il lavoro: flow stato {id_lavoro}",
+                CONFLITTO,
+            )
+        passi.gia(f"riga «{id_lavoro}» nata dal vibe «{vibe.titolo}»")
+        return _esito(f"lavoro apri {id_lavoro}", passi, lavoro=lavoro.come_dati())
+    altri = [l.id for l in notion.elenco("") if id_pagina(l.vibe) == vibe.pagina]
+    if altri:
+        raise ErroreFlow(f"dal vibe «{vibe.titolo}» e' gia' nato il lavoro «{altri[0]}»", f"flow stato {altri[0]}", CONFLITTO)
+    lavoro = _nuovo(notion, passi, id_lavoro, titolo or vibe.titolo, "aim", chi, {"Vibe": vibe.url})
+    return _esito(f"lavoro apri {id_lavoro}", passi, lavoro=lavoro.come_dati() if lavoro else None, vibe=vibe.url)
 
 
-def vibe_registra(notion, id_lavoro: str, file_vibe: str | None, file_reference: str | None, a_vuoto: bool = False):
+def vibe_leggi(notion, id_lavoro: str):
     controlla_id(id_lavoro)
-    if not file_vibe and not file_reference:
-        raise ErroreFlow("manca il documento da registrare", "passa --vibe FILE, --reference FILE, o tutti e due", USO)
-    testi = {}
-    if file_vibe:
-        testi["vibe.md"] = leggi_file(file_vibe, "vibe.md")
-    if file_reference:
-        testi["reference.md"] = leggi_file(file_reference, "reference.md")
     lavoro = _esiste(notion, id_lavoro)
-    _controlla_fase(lavoro)
+    if not lavoro.vibe:
+        raise ErroreFlow(f"il lavoro «{id_lavoro}» non nasce da un vibe", f"flow stato {id_lavoro}", PRECONDIZIONE)
+    vibe = notion.vibe(lavoro.vibe)
+    testo = notion.leggi_pagina(vibe.pagina)
+    return {"lavoro": id_lavoro, "vibe": vibe.url, "titolo": vibe.titolo, "markdown": testo}, f"# {vibe.titolo}\n\n{testo}"
+
+
+def vibe_pronti(notion, limite: int | None = LIMITE_ELENCO):
+    """I vibe conclusi da cui non e' ancora nato un lavoro."""
+    presi = {id_pagina(l.vibe) for l in notion.elenco("") if l.vibe}
+    pronti = sorted((v for v in notion.vibe_conclusi() if v.pagina not in presi), key=lambda v: v.titolo.lower())
+    totale = len(pronti)
+    mostrati = pronti if limite is None else pronti[:limite]
+    dati = {"totale": totale, "mostrati": len(mostrati), "vibe": [{"titolo": v.titolo, "pagina": v.pagina, "url": v.url} for v in mostrati]}
+    if not totale:
+        return dati, "Nessun vibe concluso aspetta un lavoro."
+    righe = [f"{len(mostrati)} di {totale} vibe conclusi senza lavoro"]
+    righe += [f"  {v.titolo}  {v.url}" for v in mostrati]
+    if len(mostrati) < totale:
+        righe.append(f"Altri {totale - len(mostrati)}: --limit N oppure --full.")
+    righe.append("Per farne un lavoro: flow lavoro apri <id> --vibe <indirizzo>")
+    return dati, "\n".join(righe)
+
+
+# --- attesa ----------------------------------------------------------------
+
+
+def attesa_metti(notion, id_lavoro: str, chi_aspetta: str, a_vuoto: bool = False):
+    controlla_id(id_lavoro)
+    lavoro = _esiste(notion, id_lavoro)
     passi = Passi(a_vuoto)
-    for titolo, testo in testi.items():
-        _documento(notion, passi, lavoro, titolo, testo)
-    _avanza(notion, passi, lavoro, "vibe")
-    return _esito(f"vibe registra {id_lavoro}", passi)
+    if lavoro.attesa == chi_aspetta and lavoro.attesa_dal:
+        passi.gia(f"attesa «{chi_aspetta}» dal {lavoro.attesa_dal}")
+    else:
+        # La data resta quella di prima solo se l'attesa e' la stessa e la data manca per una riga vecchia: allora e' oggi.
+        campi = {"Attesa": chi_aspetta, "Attesa dal": oggi(), "Cambiato": oggi()}
+        passi.scrive(f"attesa «{chi_aspetta}» da oggi", lambda: notion.aggiorna(lavoro.pagina, campi))
+    return _esito(f"attesa metti {id_lavoro}", passi)
+
+
+def attesa_togli(notion, id_lavoro: str, a_vuoto: bool = False):
+    controlla_id(id_lavoro)
+    lavoro = _esiste(notion, id_lavoro)
+    passi = Passi(a_vuoto)
+    if lavoro.attesa in ("", "nessuna") and not lavoro.attesa_dal:
+        passi.gia("nessuna attesa")
+    else:
+        campi = {"Attesa": "nessuna", "Attesa dal": "", "Cambiato": oggi()}
+        passi.scrive("attesa tolta", lambda: notion.aggiorna(lavoro.pagina, campi))
+    return _esito(f"attesa togli {id_lavoro}", passi)
 
 
 def leggi(notion, id_lavoro: str, titolo: str):
@@ -149,8 +205,7 @@ def leggi(notion, id_lavoro: str, titolo: str):
     lavoro = _esiste(notion, id_lavoro)
     testo = notion.leggi_documento(lavoro.pagina, titolo)
     if testo is None:
-        fase = "aim" if titolo == "aim.md" else "vibe"
-        raise ErroreFlow(f"il lavoro «{id_lavoro}» non ha ancora {titolo}", f"flow {fase} registra {id_lavoro} -h", PRECONDIZIONE)
+        raise ErroreFlow(f"il lavoro «{id_lavoro}» non ha ancora {titolo}", f"flow aim registra {id_lavoro} -h", PRECONDIZIONE)
     return {"lavoro": id_lavoro, "documento": titolo, "markdown": testo}, testo
 
 
@@ -169,7 +224,7 @@ def aim_registra(notion, id_lavoro: str, file_aim: str, titolo: str | None, chi:
         if not titolo:
             raise ErroreFlow(
                 f"nella tabella «Lavori» non c'e' il lavoro «{id_lavoro}»",
-                f'se il lavoro comincia da aim, aggiungi --titolo "..."; altrimenti: flow vibe apri {id_lavoro} --titolo "..."',
+                f'se il lavoro comincia da aim, aggiungi --titolo "..."; se nasce da un vibe: flow lavoro apri {id_lavoro} --vibe <indirizzo>',
                 PRECONDIZIONE,
             )
         lavoro = _nuovo(notion, passi, id_lavoro, titolo, "aim", chi)
@@ -256,7 +311,8 @@ def stato_elenco(notion, fase: str = "", limite: int | None = LIMITE_ELENCO):
         return dati, f"Nessun lavoro{filtro}."
     righe = [f"{len(mostrati)} di {totale} lavori{filtro}"]
     for l in mostrati:
-        coda = [x for x in (l.repository, f"attesa: {l.attesa}" if l.attesa and l.attesa != "nessuna" else "", l.sessione) if x]
+        attesa = f"attesa: {l.attesa}" + (f" dal {l.attesa_dal}" if l.attesa_dal else "") if l.attesa and l.attesa != "nessuna" else ""
+        coda = [x for x in (l.repository, attesa, l.sessione) if x]
         righe.append(f"  {l.fase or '?':<10} {l.id}  {l.nome}" + (f"  ({'; '.join(coda)})" if coda else ""))
     if len(mostrati) < totale:
         righe.append(f"Altri {totale - len(mostrati)}: --limit N, --full, oppure --fase <fase>.")
@@ -274,7 +330,8 @@ def stato_lavoro(notion, github, id_lavoro: str):
             dati["issue_github"].append({"repository": repo, **i})
     righe = [
         f"{lavoro.id}: {lavoro.nome}",
-        f"  fase: {lavoro.fase}   attesa: {lavoro.attesa or 'nessuna'}   cambiato: {lavoro.cambiato or '?'}",
+        f"  fase: {lavoro.fase}   attesa: {lavoro.attesa or 'nessuna'}{f' dal {lavoro.attesa_dal}' if lavoro.attesa_dal else ''}   cambiato: {lavoro.cambiato or '?'}",
+        f"  vibe: {lavoro.vibe or 'nessuno'}",
         f"  agente: {lavoro.agente or '?'}   sessione: {lavoro.sessione or '?'}",
         f"  documenti: {', '.join(lavoro.documenti) or 'nessuno'}",
         f"  Notion: {lavoro.url}",
@@ -295,4 +352,10 @@ def notion_prepara(notion, a_vuoto: bool = False):
     else:
         esito = passi.scrive("tabella «Lavori» sotto la pagina madre", notion.prepara_tabella)
         tabella = esito[0] if esito else None
+    if tabella:
+        mancanti = notion.colonne_mancanti()
+        if mancanti:
+            passi.scrive("colonne aggiunte alla tabella: " + ", ".join(mancanti), lambda: notion.aggiungi_colonne(mancanti))
+        else:
+            passi.gia("colonne della tabella")
     return _esito("notion prepara", passi, tabella=tabella)

@@ -20,6 +20,8 @@ VARIABILE_FILE = "FLOW_CONFIG"
 CHIAVI = {
     "notion.pagina_madre": ("notion", "pagina_madre", "FLOW_NOTION_PAGINA_MADRE", ""),
     "notion.tabella": ("notion", "tabella", "FLOW_NOTION_TABELLA", ""),
+    # Sorgente dati del registro dei vibe: flow la legge soltanto.
+    "notion.registro": ("notion", "registro", "FLOW_NOTION_REGISTRO", ""),
     "notion.token_sops": ("notion", "token_sops", "FLOW_NOTION_TOKEN_SOPS", ""),
     "github.owner": ("github", "owner", "FLOW_GITHUB_OWNER", "p1-10841"),
     "github.ramo_base": ("github", "ramo_base", "FLOW_RAMO_BASE", "develop"),

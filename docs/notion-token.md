@@ -28,7 +28,10 @@ pagina_madre = "<id della pagina>"
 ```
 
 6. Crea la tabella «Lavori» sotto la pagina madre, una volta sola: `bin/flow notion prepara`.
-   Si può rilanciare: se la tabella c'è già, non cambia nulla.
+   Si può rilanciare: se la tabella c'è già, aggiunge solo le colonne che mancano.
+   Va rilanciato dopo un aggiornamento di `flow` che aggiunge colonne.
+7. Per i vibe: condividi anche la pagina del registro dei vibe con lo stesso collegamento, con la sola lettura se Notion la offre, e scrivi in `config.toml`, sezione `[notion]`, `registro = "<id della sorgente dati del registro>"`.
+   Senza questa voce `flow vibe pronti`, `flow vibe leggi` e `flow lavoro apri` escono con il rimedio; il resto funziona.
 
 ## Dal file dei segreti
 
