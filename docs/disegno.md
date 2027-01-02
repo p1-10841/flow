@@ -95,7 +95,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 | `flow no-mistake lancia` | Dal worktree: scarica l'intento dalla issue del ramo, lancia `no-mistakes axi run` con `develop` come base, cancella la copia **[M]**. Uscita e codice sono quelli del gate. Mai `--yes`, nessuna opzione inoltrata **[P]** | GitHub, gate, Notion |
 | `flow no-mistake stato` | Stato della corsa del ramo **[P]** | no |
 | `flow artefatto <che-cosa> [--out FILE]` | Stampa una pagina HTML autonoma, o la scrive in `--out` **[M]** la modalità, **[P]** i soggetti. Oggi c'è `quadro` | solo il file di `--out` |
-| `flow notion prepara` | Crea la tabella «Lavori» sotto la pagina madre, una volta **[P]** | Notion |
+| `flow notion prepara` | Crea la tabella «Lavori» sotto la pagina madre; se c'è già, aggiunge le colonne che mancano **[P]** | Notion |
 
 - **[P]** Ogni comando che tocca l'esterno lo dichiara nel suo `-h` (riga «Tocca:»).
 - **[P]** `--a-vuoto` su ogni comando che scrive: stampa i passi senza eseguirli.
@@ -147,7 +147,7 @@ Forma generale: `flow <fase> <gesto> [argomenti]`. Tutti accettano `--json`.
 
 - **[M]** Notion è il luogo di `vibe` e `aim`. L'accesso degli agenti è autonomo e coerente, senza interpellare Mattia.
 - **[M]** Fatto verificato (Context7 `/websites/developers_notion_guides`): un collegamento interno vede solo le pagine condivise con lui e le loro figlie. Una pagina si scarica con `GET /v1/pages/{id}/markdown`.
-- **[P]** Una sola pagina madre, «Lavori», condivisa con il collegamento. Tutto ciò che la CLI scrive sta lì sotto: così l'accesso è limitato senza dover aprire tutto il Notion.
+- **[P]** Una sola pagina madre, «Lavori», e il registro dei vibe sono condivisi con il collegamento. Tutto ciò che la CLI scrive sta sotto la pagina madre, il registro lo legge soltanto: così l'accesso è limitato senza dover aprire tutto il Notion.
 - **[P]** La CLI parla direttamente con l'API di Notion per ogni famiglia di agenti. Il connettore di Claude resta facoltativo.
   Per il token, vedi la [sezione 12](#12-configurazione).
 
@@ -235,7 +235,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 - **[P]** `flow artefatto <che-cosa>` stampa una pagina HTML autonoma (un file, nessuna risorsa esterna) su stdout o in `--out`.
 - **[P]** La CLI non pubblica: la pubblicazione dipende dalla famiglia. Claude pubblica un artefatto, gli altri aprono il file nel browser degli agenti.
 - **[P]** Soggetti previsti: `quadro` (tutti i lavori per fase), `lavoro <id>` (un lavoro con documenti, issue e corse), `doctor` (la diagnostica come pagina).
-- **[M]** `quadro` dice per prima cosa che cosa aspetta Mattia: in alto, uno alla volta, i lavori in attesa di lui, da quello con l'ultimo cambio più vecchio; sotto, le quattro fasi con tutti i lavori aperti.
+- **[M]** `quadro` dice per prima cosa che cosa aspetta Mattia: in alto, uno alla volta, i lavori in attesa di lui, da quello che aspetta da più tempo («Attesa dal», o l'ultimo cambio se manca); sotto, le quattro fasi con tutti i lavori aperti.
 - **[M]** Caratteri: JetBrains Mono Nerd per il testo, Newsreader per i titoli. Newsreader sta dentro la pagina (`src/flow/caratteri`, licenza OFL accanto); JetBrains Mono Nerd si usa se il dispositivo lo ha, altrimenti un altro carattere a passo fisso **[P]**.
 - **[P]** Le frasi della pagina vengono solo dai campi del lavoro (fase, attesa, date): nessun testo libero.
 - **[P]** `lavoro` e `doctor` non ci sono ancora: il comando esce con codice 3 e rimanda alla issue.
@@ -276,6 +276,7 @@ Python, `git`, `gh` (presente e autenticato), `no-mistakes`, gestore dei worktre
 [notion]
 pagina_madre = ""     # id della pagina «Lavori»
 tabella = ""          # facoltativo: id della sorgente dati, per risparmiare due chiamate
+registro = ""         # id della sorgente dati del registro dei vibe, solo letto
 token_sops = ""       # vedi la guida al token di Notion
 
 [github]

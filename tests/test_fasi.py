@@ -139,6 +139,24 @@ class Lavoro(Base):
                 self.assertIn("notion.registro", err)
         self.assertEqual(self.finto.scritture, [])
 
+    def test_un_errore_sul_registro_non_manda_a_sistemare_la_tabella_lavori(self):
+        vibe = self.finto.vibe_nuovo()
+        casi = (
+            (400, "Grado is not a property that exists.", "/query", ["vibe", "pronti"]),
+            (404, "Could not find data source", "/query", ["vibe", "pronti"]),
+            (404, "Could not find page", "/v1/pages/", ["lavoro", "apri", "pannello", "--vibe", vibe]),
+        )
+        self.ok("notion", "prepara")
+        for stato, messaggio, dove, argv in casi:
+            with self.subTest(stato=stato, argv=argv):
+                registro = REGISTRO if dove == "/query" else ""
+                self.finto.rompi = lambda m, p: (stato, {"message": messaggio}) if dove in p and registro in p else None
+                codice, _, err = self.flow(*argv)
+                self.assertEqual(codice, 3)
+                self.assertIn("notion.registro", err)
+                self.assertNotIn("flow notion prepara", err)
+                self.assertNotIn("pagina_madre", err)
+
     def test_il_registro_scritto_senza_trattini_vale_lo_stesso(self):
         servizi = {"notion": self.finto.cliente(registro=REGISTRO.replace("-", "").upper()), "github": GitHub(self.gh)}
         codice, out, err = lancia(["lavoro", "apri", "pannello", "--vibe", self.finto.vibe_nuovo()], {}, servizi=servizi)

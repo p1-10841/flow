@@ -4,7 +4,7 @@ Questi passi li fa Mattia: un agente non crea e non legge token.
 
 ## Che cosa serve
 
-Un collegamento interno di Notion (internal integration) che vede **solo** la pagina madre «Lavori» e le sue figlie.
+Un collegamento interno di Notion (internal integration) che vede **solo** la pagina madre «Lavori», le sue figlie e, per i vibe, la pagina del registro dei vibe.
 
 ## Passi
 
@@ -15,8 +15,8 @@ Un collegamento interno di Notion (internal integration) che vede **solo** la pa
    3. Metodo: token dell'API. La scadenza si sceglie qui, alla creazione (per esempio 90 giorni), con la rotazione automatica spenta.
 2. Dopo la creazione, nella scheda del collegamento:
    1. Capacità: leggere, aggiornare e inserire contenuto. Nessun commento e nessuna informazione sugli utenti (Notion propone «con email»: toglila).
-   2. Scheda «Content access»: scegli solo la pagina «Lavori».
-      Il collegamento vede quella pagina e tutto ciò che nasce lì sotto, e nient'altro.
+   2. Scheda «Content access»: scegli la pagina «Lavori»; per i vibe si aggiunge il registro (passo 7), e nient'altro.
+      Il collegamento vede le pagine condivise e tutto ciò che sta lì sotto.
 3. Copia il token del collegamento nel tuo gestore dei segreti.
 4. Imposta `FLOW_NOTION_TOKEN` oppure segui [Dal file dei segreti](#dal-file-dei-segreti).
    Come impostare la variabile per ogni famiglia di agenti è ancora aperto (disegno, sezione 16, punto 6).

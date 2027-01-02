@@ -147,7 +147,7 @@ class Notion:
 
     # --- trasporto -------------------------------------------------------
 
-    def _chiama(self, metodo: str, percorso: str, corpo: dict | None = None, query: dict | None = None) -> dict:
+    def _chiama(self, metodo: str, percorso: str, corpo: dict | None = None, query: dict | None = None, registro: bool = False) -> dict:
         url = BASE + percorso + ("?" + urllib.parse.urlencode(query) if query else "")
         intestazioni = {"Authorization": f"Bearer {self._token}", "Notion-Version": VERSIONE, "Content-Type": "application/json"}
         stato, grezzo = self._trasporto(metodo, url, intestazioni, json.dumps(corpo).encode() if corpo is not None else None)
@@ -160,6 +160,12 @@ class Notion:
         messaggio = dati.get("message") or f"risposta {stato}"
         if stato == 401:
             raise ErroreFlow("Notion rifiuta il token", "Mattia controlla FLOW_NOTION_TOKEN: docs/notion-token.md", PRECONDIZIONE)
+        if registro and stato in (400, 404):
+            raise ErroreFlow(
+                f"il registro dei vibe non risponde a {metodo} {percorso}: {messaggio}",
+                "controlla il link del vibe, che notion.registro sia l'id della sorgente dati del registro, con la colonna «Grado», e che la pagina del registro sia condivisa con il collegamento flow: docs/notion-token.md",
+                PRECONDIZIONE,
+            )
         if stato == 404:
             raise ErroreFlow(
                 f"Notion non trova l'oggetto di {metodo} {percorso}: {messaggio}",
@@ -311,7 +317,7 @@ class Notion:
         pagina = id_pagina(riferimento)
         if not pagina:
             raise ErroreFlow(f"«{riferimento}» non e' l'id o l'indirizzo di una pagina di Notion", "copia il link del vibe dal registro, oppure: flow vibe pronti", PRECONDIZIONE)
-        r = self._chiama("GET", f"/v1/pages/{pagina}")
+        r = self._chiama("GET", f"/v1/pages/{pagina}", registro=True)
         madre = r.get("parent") or {}
         if _senza_trattini(madre.get("data_source_id", "")) != _senza_trattini(registro):
             raise ErroreFlow(f"la pagina «{riferimento}» non sta nel registro dei vibe", "scegli un vibe con: flow vibe pronti", PRECONDIZIONE)
@@ -323,7 +329,7 @@ class Notion:
             corpo = {"page_size": 100, "result_type": "page", "filter": {"property": "Grado", "select": {"equals": GRADO_CONCLUSO}}}
             if cursore:
                 corpo["start_cursor"] = cursore
-            r = self._chiama("POST", f"/v1/data_sources/{self.registro()}/query", corpo)
+            r = self._chiama("POST", f"/v1/data_sources/{self.registro()}/query", corpo, registro=True)
             esiti += [self._vibe(p) for p in r.get("results", []) if p.get("object", "page") == "page"]
             cursore = r.get("next_cursor")
             if not r.get("has_more") or not cursore:
